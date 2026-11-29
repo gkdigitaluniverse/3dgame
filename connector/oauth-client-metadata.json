@@ -1,0 +1,16 @@
+{
+  "client_id": "https://gkdigitaluniverse.github.io/3dgame/connector/oauth-client-metadata.json",
+  "client_name": "GK Connector Bridge",
+  "client_uri": "https://gkdigitaluniverse.github.io/3dgame/connector/",
+  "redirect_uris": [
+    "https://mynmvwgrpuhodigffofw.supabase.co/functions/v1/oauth-connect"
+  ],
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none"
+}
