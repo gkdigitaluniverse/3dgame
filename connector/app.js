@@ -116,7 +116,7 @@ async function loadDashboard(session) {
           <h3>${conn.display_name} <span class="muted">(${conn.slug})</span></h3>
           <div class="muted">${conn.mcp_server_url} &middot; Auth: ${conn.auth_type}</div>
         </div>
-        <button class="btn primary" onclick="connectNewAccount('${conn.id}', '${conn.auth_type}')">+ Connect Account</button>
+        <button class="btn primary" onclick="connectNewAccount('${conn.id}', '${conn.auth_type}', '${conn.slug}')">+ Connect Account</button>
       </div>
       <div>${accountsHtml || '<p class="muted">No account connected yet.</p>'}</div>
     `;
@@ -124,7 +124,43 @@ async function loadDashboard(session) {
   });
 }
 
-window.connectNewAccount = async (connectorId, authType) => {
+// Some providers (e.g. ElevenLabs) publish no registration_endpoint, so the
+// OAuth 2.1 dynamic-client-registration flow cannot start. Fall back to an API key.
+async function saveApiKeyFallback(connectorId, slug) {
+  const headerName = slug === "elevenlabs" ? "xi-api-key" : "Authorization";
+  const key = prompt(
+    slug === "elevenlabs"
+      ? "Paste your ElevenLabs API key (Profile -> API Keys):"
+      : "Paste your API key / bearer token:"
+  );
+  if (!key) return;
+  const { error: connErr } = await sb
+    .from("connectors")
+    .update(
+      headerName === "Authorization"
+        ? { auth_type: "bearer_token" }
+        : { auth_type: "custom_header", custom_header_name: headerName }
+    )
+    .eq("id", connectorId);
+  if (connErr) {
+    alert(connErr.message);
+    return;
+  }
+  const label = prompt("Label for this account (e.g. Account 1):") || "Account 1";
+  const voiceId = prompt("Optional default Voice ID (leave blank if not TTS):") || null;
+  const { data: { user } } = await sb.auth.getUser();
+  const { error } = await sb.from("connected_accounts").insert({
+    user_id: user.id,
+    connector_id: connectorId,
+    account_label: label,
+    api_key_or_header_value: key,
+    default_voice_id: voiceId,
+  });
+  if (error) alert(error.message);
+  else initSession();
+}
+
+window.connectNewAccount = async (connectorId, authType, slug) => {
   const label = prompt("Enter a label for this account (e.g. Account 1, Free Acc 2):");
   if (!label) return;
 
@@ -141,9 +177,13 @@ window.connectNewAccount = async (connectorId, authType) => {
     const out = await res.json();
     if (out.authorize_url) {
       window.location.href = out.authorize_url;
-    } else {
-      alert(out.error || "OAuth start failed");
+      return;
     }
+    const useKey = confirm(
+      (out.error || "OAuth start failed") +
+        "\n\nThis provider does not support dynamic client registration.\nSave an API key for this connector instead?"
+    );
+    if (useKey) await saveApiKeyFallback(connectorId, slug);
   } else {
     const secret = authType === "no_auth" ? "" : prompt("Paste your API Key / Bearer Token / Header Value:");
     const voiceId = prompt("Optional default Voice ID (leave blank if not TTS):") || null;
