@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GK Connector Bridge — Universal MCP Hub</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <h1>GK Connector Bridge</h1>
+      <button id="logoutBtn" class="btn secondary hidden">Logout</button>
+    </header>
+
+    <!-- AUTH VIEW (Instant Email + Password, No Email Verification) -->
+    <section id="authSection" class="card">
+      <h2>Login or Create Account</h2>
+      <p class="muted">Instant Email + Password access. Manage unlimited MCP connectors &amp; multi-accounts for Composio.</p>
+      <input id="emailInput" type="email" placeholder="Email address" autocomplete="email" />
+      <input id="passwordInput" type="password" placeholder="Password (min 6 chars)" autocomplete="current-password" />
+      <div class="row">
+        <button id="loginBtn" class="btn primary">Login</button>
+        <button id="signupBtn" class="btn secondary">Sign Up</button>
+      </div>
+      <p id="authMsg" class="status-msg"></p>
+    </section>
+
+    <!-- DASHBOARD VIEW -->
+    <main id="dashboardSection" class="hidden">
+      <!-- COMPOSIO GATEWAY CARD -->
+      <section class="card highlight">
+        <h2>Your Composio Custom MCP Gateway</h2>
+        <p class="muted">Paste these into Composio &rarr; Add Custom MCP &rarr; Authentication: Bearer Token / Custom Header.</p>
+        <label>MCP Server URL</label>
+        <div class="copy-row">
+          <input id="gatewayUrl" readonly />
+          <button class="btn secondary" onclick="copyField('gatewayUrl')">Copy</button>
+        </div>
+        <label>Authorization Header (Bearer Token)</label>
+        <div class="copy-row">
+          <input id="gatewayToken" readonly />
+          <button class="btn secondary" onclick="copyField('gatewayToken')">Copy</button>
+        </div>
+      </section>
+
+      <!-- CONNECTORS LIST + ADD CUSTOM CONNECTOR BUTTON -->
+      <section class="card">
+        <div class="section-header">
+          <h2>Connectors &amp; Connected Accounts</h2>
+          <button id="openCustomModalBtn" class="btn primary">+ Add Custom Connector</button>
+        </div>
+        <div id="connectorsList"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: ADD CUSTOM CONNECTOR (Supports ALL 5 Auth Methods) -->
+  <div id="customModal" class="modal hidden">
+    <div class="modal-content card">
+      <h2>Add Custom Connector</h2>
+      <label>Display Name</label>
+      <input id="cName" placeholder="e.g., ElevenLabs / Custom API / Notion MCP" />
+      <label>Slug (lowercase, no spaces)</label>
+      <input id="cSlug" placeholder="e.g., my-tool" />
+      <label>MCP Server URL</label>
+      <input id="cUrl" placeholder="https://api.example.com/v1/mcp" />
+      <label>Authentication Method</label>
+      <select id="cAuthType">
+        <option value="mcp_oauth_2_1">Modern MCP OAuth 2.1 (Auto-Discovery + PKCE)</option>
+        <option value="oauth2">Standard OAuth 2.0 (Authorize + Token URL)</option>
+        <option value="bearer_token">Bearer Token / API Key</option>
+        <option value="custom_header">Custom HTTP Header (e.g., xi-api-key)</option>
+        <option value="no_auth">No Authentication (Public MCP)</option>
+      </select>
+      <div id="oauthExtraFields">
+        <label>OAuth Metadata URL (optional)</label>
+        <input id="cMetaUrl" placeholder="https://api.example.com/.well-known/oauth-protected-resource" />
+        <label>OAuth Authorize URL (optional if auto-discovered)</label>
+        <input id="cAuthUrl" placeholder="https://..." />
+        <label>OAuth Token URL (optional if auto-discovered)</label>
+        <input id="cTokenUrl" placeholder="https://..." />
+        <label>OAuth Client ID (optional if DCR supported)</label>
+        <input id="cClientId" placeholder="Optional" />
+        <label>OAuth Scopes (optional)</label>
+        <input id="cScopes" placeholder="e.g., tts:write voices:read" />
+      </div>
+      <div id="headerExtraFields" class="hidden">
+        <label>Custom Header Name</label>
+        <input id="cHeaderName" placeholder="e.g., xi-api-key" />
+      </div>
+      <div class="row">
+        <button id="saveConnectorBtn" class="btn primary">Save Connector</button>
+        <button id="closeCustomModalBtn" class="btn secondary">Cancel</button>
+      </div>
+      <p id="modalMsg" class="status-msg"></p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+const sb = window.supabase.createClient(
+  window.APP_CONFIG.SUPABASE_URL,
+  window.APP_CONFIG.SUPABASE_ANON_KEY
+);
+
+const authSection = document.getElementById("authSection");
+const dashboardSection = document.getElementById("dashboardSection");
+const logoutBtn = document.getElementById("logoutBtn");
+const authMsg = document.getElementById("authMsg");
+
+function copyField(id) {
+  const el = document.getElementById(id);
+  navigator.clipboard.writeText(el.value);
+  alert("Copied!");
+}
+
+function showOAuthBanner() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("oauth_success")) {
+    authMsg.textContent = "Account connected successfully.";
+  } else if (params.has("oauth_error")) {
+    authMsg.textContent = "OAuth failed: " + params.get("oauth_error");
+  }
+  if (params.has("oauth_success") || params.has("oauth_error")) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+}
+
+async function initSession() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    authSection.classList.add("hidden");
+    dashboardSection.classList.remove("hidden");
+    logoutBtn.classList.remove("hidden");
+    await loadDashboard(session);
+  } else {
+    authSection.classList.remove("hidden");
+    dashboardSection.classList.add("hidden");
+    logoutBtn.classList.add("hidden");
+  }
+}
+
+document.getElementById("loginBtn").onclick = async () => {
+  authMsg.textContent = "Logging in...";
+  const { error } = await sb.auth.signInWithPassword({
+    email: document.getElementById("emailInput").value.trim(),
+    password: document.getElementById("passwordInput").value,
+  });
+  authMsg.textContent = error ? error.message : "";
+  if (!error) initSession();
+};
+
+document.getElementById("signupBtn").onclick = async () => {
+  authMsg.textContent = "Creating account...";
+  const email = document.getElementById("emailInput").value.trim();
+  const password = document.getElementById("passwordInput").value;
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if (error) {
+    authMsg.textContent = error.message;
+    return;
+  }
+  // No email verification: if signup did not hand back a session, sign in immediately.
+  if (!data.session) {
+    const { error: loginError } = await sb.auth.signInWithPassword({ email, password });
+    if (loginError) {
+      authMsg.textContent = loginError.message;
+      return;
+    }
+  }
+  authMsg.textContent = "Account created!";
+  initSession();
+};
+
+logoutBtn.onclick = async () => {
+  await sb.auth.signOut();
+  initSession();
+};
+
+async function loadDashboard(session) {
+  document.getElementById("gatewayUrl").value =
+    `${window.APP_CONFIG.SUPABASE_URL}/functions/v1/mcp-gateway`;
+
+  const { data: tokenRow, error: tokenErr } = await sb
+    .from("gateway_tokens")
+    .select("token")
+    .single();
+  document.getElementById("gatewayToken").value = tokenRow
+    ? `Bearer ${tokenRow.token}`
+    : (tokenErr ? "Token unavailable: " + tokenErr.message : "Generating...");
+
+  const { data: connectors } = await sb
+    .from("connectors")
+    .select("*, connected_accounts(*)")
+    .order("created_at", { ascending: true });
+
+  const container = document.getElementById("connectorsList");
+  container.innerHTML = "";
+
+  (connectors || []).forEach((conn) => {
+    const div = document.createElement("div");
+    div.className = "connector-item";
+
+    const accountsHtml = (conn.connected_accounts || [])
+      .map(
+        (acc) => `
+        <div class="account-pill">
+          <span><strong>${acc.account_label}</strong> (${acc.status} &middot; priority ${acc.priority})</span>
+          <button class="btn danger" onclick="deleteAccount('${acc.id}')">Remove</button>
+        </div>`
+      )
+      .join("");
+
+    div.innerHTML = `
+      <div class="section-header">
+        <div>
+          <h3>${conn.display_name} <span class="muted">(${conn.slug})</span></h3>
+          <div class="muted">${conn.mcp_server_url} &middot; Auth: ${conn.auth_type}</div>
+        </div>
+        <button class="btn primary" onclick="connectNewAccount('${conn.id}', '${conn.auth_type}')">+ Connect Account</button>
+      </div>
+      <div>${accountsHtml || '<p class="muted">No account connected yet.</p>'}</div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+window.connectNewAccount = async (connectorId, authType) => {
+  const label = prompt("Enter a label for this account (e.g. Account 1, Free Acc 2):");
+  if (!label) return;
+
+  if (authType === "mcp_oauth_2_1" || authType === "oauth2") {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(`${window.APP_CONFIG.SUPABASE_URL}/functions/v1/oauth-connect`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ connector_id: connectorId, account_label: label }),
+    });
+    const out = await res.json();
+    if (out.authorize_url) {
+      window.location.href = out.authorize_url;
+    } else {
+      alert(out.error || "OAuth start failed");
+    }
+  } else {
+    const secret = authType === "no_auth" ? "" : prompt("Paste your API Key / Bearer Token / Header Value:");
+    const voiceId = prompt("Optional default Voice ID (leave blank if not TTS):") || null;
+    const { data: { user } } = await sb.auth.getUser();
+    const { error } = await sb.from("connected_accounts").insert({
+      user_id: user.id,
+      connector_id: connectorId,
+      account_label: label,
+      api_key_or_header_value: secret,
+      default_voice_id: voiceId,
+    });
+    if (error) alert(error.message);
+    else initSession();
+  }
+};
+
+window.deleteAccount = async (accountId) => {
+  if (!confirm("Remove this connected account?")) return;
+  await sb.from("connected_accounts").delete().eq("id", accountId);
+  initSession();
+};
+
+// Custom Connector Modal Logic
+const modal = document.getElementById("customModal");
+const authSelect = document.getElementById("cAuthType");
+document.getElementById("openCustomModalBtn").onclick = () => modal.classList.remove("hidden");
+document.getElementById("closeCustomModalBtn").onclick = () => modal.classList.add("hidden");
+
+authSelect.onchange = () => {
+  const v = authSelect.value;
+  document.getElementById("oauthExtraFields").classList.toggle("hidden", !(v === "mcp_oauth_2_1" || v === "oauth2"));
+  document.getElementById("headerExtraFields").classList.toggle("hidden", v !== "custom_header");
+};
+
+document.getElementById("saveConnectorBtn").onclick = async () => {
+  const modalMsg = document.getElementById("modalMsg");
+  modalMsg.textContent = "";
+  const { data: { user } } = await sb.auth.getUser();
+  const payload = {
+    user_id: user.id,
+    display_name: document.getElementById("cName").value.trim(),
+    slug: document.getElementById("cSlug").value.trim().toLowerCase(),
+    mcp_server_url: document.getElementById("cUrl").value.trim(),
+    auth_type: authSelect.value,
+    oauth_metadata_url: document.getElementById("cMetaUrl").value.trim() || null,
+    oauth_authorize_url: document.getElementById("cAuthUrl").value.trim() || null,
+    oauth_token_url: document.getElementById("cTokenUrl").value.trim() || null,
+    oauth_client_id: document.getElementById("cClientId").value.trim() || null,
+    oauth_scopes: document.getElementById("cScopes").value.trim() || null,
+    custom_header_name: document.getElementById("cHeaderName").value.trim() || null,
+  };
+  if (!payload.display_name || !payload.slug || !payload.mcp_server_url) {
+    modalMsg.textContent = "Display name, slug and MCP server URL are required.";
+    return;
+  }
+  const { error } = await sb.from("connectors").insert(payload);
+  if (error) {
+    modalMsg.textContent = error.message;
+  } else {
+    modal.classList.add("hidden");
+    initSession();
+  }
+};
+
+showOAuthBanner();
+initSession();
