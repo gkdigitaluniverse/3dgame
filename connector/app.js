@@ -181,7 +181,7 @@ window.connectNewAccount = async (connectorId, authType, slug) => {
     }
     const useKey = confirm(
       (out.error || "OAuth start failed") +
-        "\n\nThis provider does not support dynamic client registration.\nSave an API key for this connector instead?"
+        "\n\nYou can retry the browser sign-in, or (advanced) save an API key for this connector instead."
     );
     if (useKey) await saveApiKeyFallback(connectorId, slug);
   } else {
