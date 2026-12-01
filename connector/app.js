@@ -110,19 +110,47 @@ async function loadDashboard(session) {
       )
       .join("");
 
+    const needsClient = conn.auth_type === "oauth2" || conn.auth_type === "mcp_oauth_2_1";
+    const clientState = !needsClient
+      ? ""
+      : conn.oauth_client_id
+        ? '<span class="ok">Client ID set</span>'
+        : '<span class="warn">Client ID missing - set it before connecting</span>';
+
     div.innerHTML = `
       <div class="section-header">
         <div>
           <h3>${conn.display_name} <span class="muted">(${conn.slug})</span></h3>
           <div class="muted">${conn.mcp_server_url} &middot; Auth: ${conn.auth_type}</div>
+          <div class="muted">${clientState}</div>
         </div>
-        <button class="btn primary" onclick="connectNewAccount('${conn.id}', '${conn.auth_type}', '${conn.slug}')">+ Connect Account</button>
+        <div class="row">
+          ${needsClient ? `<button class="btn secondary" onclick="editOAuthCredentials('${conn.id}', '${conn.display_name}')">OAuth Client</button>` : ""}
+          <button class="btn primary" onclick="connectNewAccount('${conn.id}', '${conn.auth_type}', '${conn.slug}')">+ Connect Account</button>
+        </div>
       </div>
       <div>${accountsHtml || '<p class="muted">No account connected yet.</p>'}</div>
     `;
     container.appendChild(div);
   });
 }
+
+// Save / replace the OAuth client credentials on a connector row.
+// These live in the user's own RLS-protected Supabase row, never in the page code.
+window.editOAuthCredentials = async (connectorId, displayName) => {
+  const clientId = prompt(`OAuth Client ID for ${displayName}:`);
+  if (clientId === null) return;
+  const clientSecret = prompt(`OAuth Client Secret for ${displayName} (leave blank to keep the current one):`);
+
+  const patch = { oauth_client_id: clientId.trim() || null };
+  if (clientSecret !== null && clientSecret.trim()) {
+    patch.oauth_client_secret = clientSecret.trim();
+  }
+
+  const { error } = await sb.from("connectors").update(patch).eq("id", connectorId);
+  if (error) alert(error.message);
+  else initSession();
+};
 
 // Some providers (e.g. ElevenLabs) publish no registration_endpoint, so the
 // OAuth 2.1 dynamic-client-registration flow cannot start. Fall back to an API key.
@@ -232,6 +260,7 @@ document.getElementById("saveConnectorBtn").onclick = async () => {
     oauth_authorize_url: document.getElementById("cAuthUrl").value.trim() || null,
     oauth_token_url: document.getElementById("cTokenUrl").value.trim() || null,
     oauth_client_id: document.getElementById("cClientId").value.trim() || null,
+    oauth_client_secret: document.getElementById("cClientSecret").value.trim() || null,
     oauth_scopes: document.getElementById("cScopes").value.trim() || null,
     custom_header_name: document.getElementById("cHeaderName").value.trim() || null,
   };
