@@ -22,3 +22,9 @@ input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px soli
 .status-msg { color: #fbbf24; font-size: 13px; }
 .ok { color: #34d399; font-size: 12px; }
 .warn { color: #fbbf24; font-size: 12px; }
+details.advanced { margin-top: 14px; border-top: 1px solid #2a2f3a; padding-top: 10px; }
+details.advanced summary { cursor: pointer; font-size: 13px; color: #93c5fd; font-weight: 600; list-style: none; }
+details.advanced summary::-webkit-details-marker { display: none; }
+details.advanced summary::before { content: "▸ "; }
+details.advanced[open] summary::before { content: "▾ "; }
+details.advanced[open] { padding-bottom: 4px; }

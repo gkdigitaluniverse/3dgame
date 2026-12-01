@@ -62,9 +62,7 @@
     <div class="modal-content card">
       <h2>Add Custom Connector</h2>
       <label>Display Name</label>
-      <input id="cName" placeholder="e.g., ElevenLabs / Custom API / Notion MCP" />
-      <label>Slug (lowercase, no spaces)</label>
-      <input id="cSlug" placeholder="e.g., my-tool" />
+      <input id="cName" placeholder="e.g., Notion MCP, My API" />
       <label>MCP Server URL</label>
       <input id="cUrl" placeholder="https://api.example.com/v1/mcp" />
       <label>Authentication Method</label>
@@ -75,24 +73,34 @@
         <option value="custom_header">Custom HTTP Header (e.g., xi-api-key)</option>
         <option value="no_auth">No Authentication (Public MCP)</option>
       </select>
-      <div id="oauthExtraFields">
-        <label>OAuth Metadata URL (optional)</label>
-        <input id="cMetaUrl" placeholder="https://api.example.com/.well-known/oauth-protected-resource" />
-        <label>OAuth Authorize URL (optional if auto-discovered)</label>
-        <input id="cAuthUrl" placeholder="https://..." />
-        <label>OAuth Token URL (optional if auto-discovered)</label>
-        <input id="cTokenUrl" placeholder="https://..." />
-        <label>OAuth Client ID (optional if DCR supported)</label>
-        <input id="cClientId" placeholder="Optional" />
-        <label>OAuth Client Secret (optional)</label>
-        <input id="cClientSecret" type="password" placeholder="Optional - stored in your Supabase row, never in this page's code" />
-        <label>OAuth Scopes (optional)</label>
-        <input id="cScopes" placeholder="e.g., tts:write voices:read" />
-      </div>
-      <div id="headerExtraFields" class="hidden">
-        <label>Custom Header Name</label>
-        <input id="cHeaderName" placeholder="e.g., xi-api-key" />
-      </div>
+
+      <details class="advanced">
+        <summary>Advanced settings</summary>
+        <p class="muted">Leave these blank unless the service's own docs give you specific values.</p>
+
+        <label>Slug (lowercase, no spaces)</label>
+        <input id="cSlug" placeholder="auto-generated from the display name" />
+
+        <div id="oauthExtraFields">
+          <label>OAuth Metadata URL (optional)</label>
+          <input id="cMetaUrl" placeholder="https://api.example.com/.well-known/oauth-protected-resource" />
+          <label>OAuth Authorize URL (optional if auto-discovered)</label>
+          <input id="cAuthUrl" placeholder="https://..." />
+          <label>OAuth Token URL (optional if auto-discovered)</label>
+          <input id="cTokenUrl" placeholder="https://..." />
+          <label>OAuth Client ID (optional)</label>
+          <input id="cClientId" placeholder="Optional" />
+          <label>OAuth Client Secret (optional)</label>
+          <input id="cClientSecret" type="password" placeholder="Optional - stays in your Supabase row" />
+          <label>OAuth Scopes (optional)</label>
+          <input id="cScopes" placeholder="e.g., tts:write voices:read" />
+        </div>
+
+        <div id="headerExtraFields" class="hidden">
+          <label>Custom Header Name</label>
+          <input id="cHeaderName" placeholder="e.g., xi-api-key" />
+        </div>
+      </details>
       <div class="row">
         <button id="saveConnectorBtn" class="btn primary">Save Connector</button>
         <button id="closeCustomModalBtn" class="btn secondary">Cancel</button>

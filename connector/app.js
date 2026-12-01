@@ -110,26 +110,40 @@ async function loadDashboard(session) {
       )
       .join("");
 
-    const needsClient = conn.auth_type === "oauth2" || conn.auth_type === "mcp_oauth_2_1";
-    const clientState = !needsClient
-      ? ""
-      : conn.oauth_client_id
-        ? '<span class="ok">Client ID set</span>'
-        : '<span class="warn">Client ID missing - set it before connecting</span>';
+    const FRIENDLY = {
+      youtube: {
+        title: "YouTube",
+        blurb: "Upload and schedule Shorts and videos straight to your channel.",
+        cta: "+ Connect YouTube",
+      },
+      elevenlabs: {
+        title: "ElevenLabs",
+        blurb: "Generate voiceovers with your ElevenLabs account.",
+        cta: "+ Connect Account",
+      },
+    };
+    const friendly = FRIENDLY[conn.slug] || {
+      title: conn.display_name,
+      blurb: conn.mcp_server_url,
+      cta: "+ Connect Account",
+    };
+
+    const isPreset = conn.slug === "youtube" || conn.slug === "elevenlabs";
+    const needsClient =
+      !isPreset && (conn.auth_type === "oauth2" || conn.auth_type === "mcp_oauth_2_1");
 
     div.innerHTML = `
       <div class="section-header">
         <div>
-          <h3>${conn.display_name} <span class="muted">(${conn.slug})</span></h3>
-          <div class="muted">${conn.mcp_server_url} &middot; Auth: ${conn.auth_type}</div>
-          <div class="muted">${clientState}</div>
+          <h3>${friendly.title}</h3>
+          <div class="muted">${friendly.blurb}</div>
         </div>
         <div class="row">
           ${needsClient ? `<button class="btn secondary" onclick="editOAuthCredentials('${conn.id}', '${conn.display_name}')">OAuth Client</button>` : ""}
-          <button class="btn primary" onclick="connectNewAccount('${conn.id}', '${conn.auth_type}', '${conn.slug}')">+ Connect Account</button>
+          <button class="btn primary" onclick="connectNewAccount('${conn.id}', '${conn.auth_type}', '${conn.slug}')">${friendly.cta}</button>
         </div>
       </div>
-      <div>${accountsHtml || '<p class="muted">No account connected yet.</p>'}</div>
+      <div>${accountsHtml || '<p class="muted">Not connected yet.</p>'}</div>
     `;
     container.appendChild(div);
   });
@@ -189,6 +203,28 @@ async function saveApiKeyFallback(connectorId, slug) {
 }
 
 window.connectNewAccount = async (connectorId, authType, slug) => {
+  // One click, zero questions: YouTube goes straight to Google's consent page.
+  // The client id/secret live in the Edge Function secrets, not in this page.
+  if (slug === "youtube") {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return;
+    const res = await fetch(`${window.APP_CONFIG.SUPABASE_URL}/functions/v1/oauth-connect`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ connector_id: connectorId, account_label: "YouTube channel" }),
+    });
+    const out = await res.json();
+    if (out.authorize_url) {
+      window.location.href = out.authorize_url;
+      return;
+    }
+    alert(out.error || "Could not start the Google sign-in.");
+    return;
+  }
+
   const label = prompt("Enter a label for this account (e.g. Account 1, Free Acc 2):");
   if (!label) return;
 
@@ -250,10 +286,11 @@ document.getElementById("saveConnectorBtn").onclick = async () => {
   const modalMsg = document.getElementById("modalMsg");
   modalMsg.textContent = "";
   const { data: { user } } = await sb.auth.getUser();
+  const slugInput = document.getElementById("cSlug").value.trim().toLowerCase();
   const payload = {
     user_id: user.id,
     display_name: document.getElementById("cName").value.trim(),
-    slug: document.getElementById("cSlug").value.trim().toLowerCase(),
+    slug: slugInput || document.getElementById("cName").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
     mcp_server_url: document.getElementById("cUrl").value.trim(),
     auth_type: authSelect.value,
     oauth_metadata_url: document.getElementById("cMetaUrl").value.trim() || null,
@@ -265,7 +302,7 @@ document.getElementById("saveConnectorBtn").onclick = async () => {
     custom_header_name: document.getElementById("cHeaderName").value.trim() || null,
   };
   if (!payload.display_name || !payload.slug || !payload.mcp_server_url) {
-    modalMsg.textContent = "Display name, slug and MCP server URL are required.";
+    modalMsg.textContent = "Display name, MCP server URL are required (slug is auto-generated).";
     return;
   }
   const { error } = await sb.from("connectors").insert(payload);
