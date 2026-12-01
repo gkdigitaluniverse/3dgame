@@ -16,14 +16,20 @@ function copyField(id) {
 
 function showOAuthBanner() {
   const params = new URLSearchParams(window.location.search);
+  const banner = document.getElementById("banner");
+
   if (params.has("oauth_success")) {
-    authMsg.textContent = "Account connected successfully.";
+    banner.textContent = "Account connected successfully.";
+    banner.className = "banner success";
   } else if (params.has("oauth_error")) {
-    authMsg.textContent = "OAuth failed: " + params.get("oauth_error");
+    banner.textContent = "Could not connect: " + params.get("oauth_error");
+    banner.className = "banner error";
+  } else {
+    return;
   }
-  if (params.has("oauth_success") || params.has("oauth_error")) {
-    window.history.replaceState({}, document.title, window.location.pathname);
-  }
+
+  window.history.replaceState({}, document.title, window.location.pathname);
+  window.scrollTo(0, 0);
 }
 
 async function initSession() {
