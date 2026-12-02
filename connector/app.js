@@ -39,6 +39,7 @@ async function initSession() {
     dashboardSection.classList.remove("hidden");
     logoutBtn.classList.remove("hidden");
     await loadDashboard(session);
+    await loadVoiceAccounts();
   } else {
     authSection.classList.remove("hidden");
     dashboardSection.classList.add("hidden");
@@ -392,10 +393,14 @@ function renderChips() {
 async function loadVoiceAccounts() {
   const sel = document.getElementById("voice-account");
   if (!sel) return;
-  const { data } = await sb.from("connectors")
+  const { data, error } = await sb.from("connectors")
     .select("id, slug, connected_accounts(account_label, status)")
-    .eq("slug", "elevenlabs").single();
-  const accs = (data?.connected_accounts || []).filter((a) => a.status === "active");
+    .eq("slug", "elevenlabs").maybeSingle();
+  if (error || !data) {
+    sel.innerHTML = `<option value="">No ElevenLabs account</option>`;
+    return;
+  }
+  const accs = (data.connected_accounts || []).filter((a) => a.status === "active");
   sel.innerHTML = accs.length
     ? accs.map((a) => `<option value="${a.account_label}">${a.account_label}</option>`).join("")
     : `<option value="">No ElevenLabs account</option>`;
@@ -455,9 +460,6 @@ window.uploadVideoToGithub = async () => {
   bar.value = 0;
 
   try {
-    const token = await getStoredKey("github");
-    if (!token) throw new Error("Add a GitHub token in the GitHub card first.");
-
     const { data: { session } } = await sb.auth.getSession();
     const fnUrl = `${window.APP_CONFIG.SUPABASE_URL}/functions/v1/github-release`;
 
@@ -470,14 +472,17 @@ window.uploadVideoToGithub = async () => {
     if (!out.ok) throw new Error(out.error);
 
     const name = file.name.replace(/[^A-Za-z0-9._-]/g, "_");
-    const uploadUrl = `${out.upload_url}?name=${encodeURIComponent(name)}`;
+    // Upload goes through our own Edge Function: no CORS problem with
+    // uploads.github.com, and the GitHub PAT never reaches the browser.
+    const uploadUrl =
+      `${fnUrl}?action=upload&release_id=${encodeURIComponent(out.release_id)}` +
+      `&name=${encodeURIComponent(name)}`;
 
     await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", uploadUrl, true);
-      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-      xhr.setRequestHeader("Content-Type", "video/mp4");
-      xhr.setRequestHeader("Accept", "application/vnd.github+json");
+      xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
+      xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
       xhr.upload.onprogress = (e) => {
         if (!e.lengthComputable) return;
         const pct = Math.round((e.loaded / e.total) * 100);
@@ -488,7 +493,7 @@ window.uploadVideoToGithub = async () => {
         if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.responseText);
         else reject(new Error(`GitHub ${xhr.status}: ${String(xhr.responseText).slice(0, 200)}`));
       };
-      xhr.onerror = () => reject(new Error("Upload blocked (network or CORS)"));
+      xhr.onerror = () => reject(new Error("Upload failed (network error or file too large)"));
       xhr.send(file);
     });
 
@@ -517,8 +522,17 @@ const BUFFER_MUTATION = `mutation CreatePost($input: CreatePostInput!) {
   createPost(input: $input) {
     ... on PostActionSuccess { post { id } }
     ... on MutationError { message }
+    ... on InvalidInputError { message }
+    ... on UnexpectedError { message }
   }
 }`;
+
+function bufferInput(extra) {
+  return Object.assign(
+    { schedulingType: "automatic", needsApproval: false, aiAssisted: true },
+    extra
+  );
+}
 
 async function callComposioProxy(body) {
   const { data: { session } } = await sb.auth.getSession();
@@ -528,7 +542,7 @@ async function callComposioProxy(body) {
     body: JSON.stringify({
       action: "proxy",
       toolkit_slug: "buffer",
-      endpoint: "/graphql",
+      endpoint: "",
       method: "POST",
       body: { query: BUFFER_MUTATION, variables: { input: body } },
     }),
@@ -537,11 +551,13 @@ async function callComposioProxy(body) {
 }
 
 function nextEightAmIst() {
-  const now = new Date();
-  const ist = new Date(now.getTime() + 5.5 * 3600 * 1000);
-  ist.setUTCHours(2, 30, 0, 0); // 02:30Z = 08:00 IST
-  if (ist.getTime() <= now.getTime()) ist.setUTCDate(ist.getUTCDate() + 1);
-  return ist.toISOString();
+  const nowMs = Date.now();
+  const offsetMs = 5.5 * 3600 * 1000; // IST = UTC+05:30
+  const istNow = new Date(nowMs + offsetMs);
+  let target =
+    Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate(), 8, 0, 0) - offsetMs;
+  if (target <= nowMs) target += 24 * 3600 * 1000;
+  return new Date(target).toISOString();
 }
 
 function addResult(label, ok, detail) {
@@ -567,10 +583,12 @@ window.publishPosts = async (mode) => {
   const thumbnail = document.getElementById("pub-thumbnail").value.trim();
   const firstComment = document.getElementById("pub-first-comment").value.trim();
   const socialText = document.getElementById("pub-social-text").value.trim() || title;
+  const storyUrl = document.getElementById("pub-story-url").value.trim() || videoUrl;
+  const storyText = document.getElementById("pub-story-text").value.trim() || socialText;
 
   let dueAt = null;
   const raw = document.getElementById("pub-publish-at").value;
-  if (raw) dueAt = new Date(raw).toISOString();
+  if (raw) dueAt = new Date(raw + ":00+05:30").toISOString();
   else if (mode === "schedule") dueAt = nextEightAmIst();
 
   const bufferMode = mode === "schedule" ? "customScheduled" : "shareNow";
@@ -585,10 +603,11 @@ window.publishPosts = async (mode) => {
         description,
         tags,
         category_id: category,
-        privacy_status: privacy,
+        privacy_status: dueAt ? "private" : privacy,
         made_for_kids: false,
         contains_synthetic_media: true,
         notify_subscribers: true,
+        account_label: "gk hackter ",
       };
       if (dueAt) args.publish_at = dueAt;
       if (thumbnail) args.thumbnail_url = thumbnail;
@@ -610,13 +629,13 @@ window.publishPosts = async (mode) => {
 
   // ---- Instagram Reel
   if (document.getElementById("chk-ig-reel").checked) {
-    const input = {
+    const input = bufferInput({
       channelId: IG_CHANNEL,
       mode: bufferMode,
       text: socialText,
       assets: [{ video: { url: videoUrl, metadata: { thumbnailOffset: 0 } } }],
       metadata: { instagram: { type: "reel", shouldShareToFeed: true, isAiGenerated: true } },
-    };
+    });
     if (dueAt) input.dueAt = dueAt;
     const r = await callComposioProxy(input);
     addResult("Instagram Reel", !!r.ok, JSON.stringify(r).slice(0, 300));
@@ -624,13 +643,13 @@ window.publishPosts = async (mode) => {
 
   // ---- Instagram Story
   if (document.getElementById("chk-ig-story").checked) {
-    const input = {
+    const input = bufferInput({
       channelId: IG_CHANNEL,
       mode: bufferMode,
-      text: socialText,
-      assets: [{ video: { url: videoUrl, metadata: { thumbnailOffset: 0 } } }],
+      text: storyText,
+      assets: [{ video: { url: storyUrl } }],
       metadata: { instagram: { type: "story", shouldShareToFeed: false, isAiGenerated: true } },
-    };
+    });
     if (dueAt) input.dueAt = dueAt;
     const r = await callComposioProxy(input);
     addResult("Instagram Story", !!r.ok, JSON.stringify(r).slice(0, 300));
@@ -638,13 +657,13 @@ window.publishPosts = async (mode) => {
 
   // ---- Facebook Reel
   if (document.getElementById("chk-fb-reel").checked) {
-    const input = {
+    const input = bufferInput({
       channelId: FB_CHANNEL,
       mode: bufferMode,
       text: socialText,
-      assets: [{ video: { url: videoUrl, metadata: { thumbnailOffset: 0, title: title } } }],
+      assets: [{ video: { url: videoUrl, metadata: { title: title } } }],
       metadata: { facebook: { type: "reel" } },
-    };
+    });
     if (dueAt) input.dueAt = dueAt;
     const r = await callComposioProxy(input);
     addResult("Facebook Reel", !!r.ok, JSON.stringify(r).slice(0, 300));
@@ -652,13 +671,13 @@ window.publishPosts = async (mode) => {
 
   // ---- Facebook Story
   if (document.getElementById("chk-fb-story").checked) {
-    const input = {
+    const input = bufferInput({
       channelId: FB_CHANNEL,
       mode: bufferMode,
-      text: socialText,
-      assets: [{ video: { url: videoUrl, metadata: { thumbnailOffset: 0 } } }],
+      text: storyText,
+      assets: [{ video: { url: storyUrl } }],
       metadata: { facebook: { type: "story" } },
-    };
+    });
     if (dueAt) input.dueAt = dueAt;
     const r = await callComposioProxy(input);
     addResult("Facebook Story", !!r.ok, JSON.stringify(r).slice(0, 300));
@@ -667,7 +686,6 @@ window.publishPosts = async (mode) => {
 
 function initStudio() {
   renderChips();
-  loadVoiceAccounts();
   const g = document.getElementById("btn-generate-voice");
   if (g) g.onclick = generateVoice;
   const u = document.getElementById("btn-video-upload");
