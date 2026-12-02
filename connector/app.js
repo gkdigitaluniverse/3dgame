@@ -138,18 +138,25 @@ async function loadDashboard(session) {
     const needsClient =
       !isPreset && (conn.auth_type === "oauth2" || conn.auth_type === "mcp_oauth_2_1");
 
+    const hasActive = (conn.connected_accounts || []).some((a) => a.status === "active");
+
     div.innerHTML = `
-      <div class="section-header">
-        <div>
-          <h3>${friendly.title}</h3>
-          <div class="muted">${friendly.blurb}</div>
+      <div class="connector-head">
+        <div class="connector-title">
+          <span class="connector-dot ${hasActive ? "on" : "off"}"></span>
+          <div>
+            <h3>${friendly.title}</h3>
+            <p class="muted">${friendly.blurb}</p>
+          </div>
         </div>
         <div class="row">
+          <button class="btn ghost" data-testid="verify-${conn.slug}" onclick="verifyConnector('${conn.slug}', this)">Verify</button>
           ${needsClient ? `<button class="btn secondary" onclick="editOAuthCredentials('${conn.id}', '${conn.display_name}')">OAuth Client</button>` : ""}
           <button class="btn primary" onclick="connectNewAccount('${conn.id}', '${conn.auth_type}', '${conn.slug}')">${friendly.cta}</button>
         </div>
       </div>
-      <div>${accountsHtml || '<p class="muted">Not connected yet.</p>'}</div>
+      <div class="accounts">${accountsHtml || '<p class="muted">Not connected yet.</p>'}</div>
+      <div class="verify-result" id="verify-${conn.slug}" data-testid="verify-result-${conn.slug}"></div>
     `;
     container.appendChild(div);
   });
@@ -317,6 +324,52 @@ document.getElementById("saveConnectorBtn").onclick = async () => {
   } else {
     modal.classList.add("hidden");
     initSession();
+  }
+};
+
+/* ===================== Verify a connection ===================== */
+function escapeHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+window.verifyConnector = async (slug, btn) => {
+  const box = document.getElementById("verify-" + slug);
+  if (!box) return;
+
+  const originalLabel = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "Checking..."; }
+  box.innerHTML = '<div class="verify-box">Checking with the provider...</div>';
+
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(`${window.APP_CONFIG.SUPABASE_URL}/functions/v1/verify-connector`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ slug }),
+    });
+    const out = await res.json();
+
+    if (!out.ok) {
+      box.innerHTML =
+        '<div class="verify-box err"><div class="headline">Not working</div>' +
+        escapeHtml(out.error || "Unknown error") + "</div>";
+    } else {
+      const items = (out.details || []).map((d) => "<li>" + escapeHtml(d) + "</li>").join("");
+      box.innerHTML =
+        '<div class="verify-box ok"><div class="headline">&#10003; ' + escapeHtml(out.headline || "Connected") + "</div>" +
+        '<div class="muted">' + escapeHtml(out.provider) + " &middot; " + escapeHtml(out.account) + "</div>" +
+        (items ? "<ul>" + items + "</ul>" : "") +
+        "</div>";
+    }
+  } catch (e) {
+    box.innerHTML =
+      '<div class="verify-box err"><div class="headline">Check failed</div>' + escapeHtml(e.message) + "</div>";
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = originalLabel; }
   }
 };
 
