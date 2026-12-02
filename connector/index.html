@@ -55,6 +55,102 @@
         </div>
         <div id="connectorsList"></div>
       </section>
+
+      <!-- ================= VOICE STUDIO ================= -->
+      <section class="card" id="voiceStudioCard" data-testid="voice-studio">
+        <h2>Voice Studio</h2>
+        <p class="muted">Paste your script (with tags like [serious], [excited]) and generate an MP3.</p>
+
+        <div id="voice-chips" class="chip-row"></div>
+
+        <textarea id="voice-script" data-testid="voice-script" rows="6"
+          placeholder="[serious] आज हम एक ज़रूरी बात करेंगे... [excited] चलिए शुरू करते हैं!"></textarea>
+
+        <div class="row">
+          <select id="voice-account" data-testid="voice-account"></select>
+          <button id="btn-generate-voice" data-testid="voice-generate-btn" class="btn primary">Generate</button>
+        </div>
+
+        <p id="voice-status" class="status-msg"></p>
+
+        <div id="voice-result" class="hidden">
+          <audio id="voice-audio" data-testid="voice-audio" controls style="width:100%;margin:10px 0;"></audio>
+          <div class="row">
+            <a id="voice-download-btn" data-testid="voice-download-btn" class="btn primary"
+               download="voiceover.mp3" href="#">Download MP3</a>
+            <button id="btn-copy-voice" class="btn secondary">Copy URL</button>
+          </div>
+          <label>Direct public MP3 URL</label>
+          <input id="voice-download-url" data-testid="voice-download-url" readonly />
+        </div>
+      </section>
+
+      <!-- ================= PUBLISH & SCHEDULE STUDIO ================= -->
+      <section class="card" id="publishStudio" data-testid="publish-studio">
+        <h2>Publish &amp; Schedule Studio</h2>
+        <p class="muted">Upload a large MP4 to a GitHub Release, then post it to YouTube, Instagram and Facebook.</p>
+
+        <h3>1. Video</h3>
+        <input type="file" id="video-file" data-testid="video-file" accept="video/mp4,video/quicktime" />
+        <div class="row">
+          <button id="btn-video-upload" data-testid="video-upload-btn" class="btn primary">Upload to GitHub Release</button>
+          <span id="video-upload-status" class="muted"></span>
+        </div>
+        <progress id="video-progress" data-testid="video-progress" max="100" value="0"
+          style="width:100%;height:10px;margin:10px 0;"></progress>
+
+        <label>Public MP4 URL (auto-filled, or paste your own)</label>
+        <input id="pub-video-url" data-testid="pub-video-url" placeholder="https://github.com/.../releases/download/.../video.mp4" />
+
+        <h3>2. Post details</h3>
+        <label>Title</label>
+        <input id="pub-title" data-testid="pub-title" placeholder="Video title" />
+        <label>Description</label>
+        <textarea id="pub-description" data-testid="pub-description" rows="3"></textarea>
+        <label>Tags (comma separated)</label>
+        <input id="pub-tags" data-testid="pub-tags" placeholder="shorts, ai, hindi" />
+
+        <div class="row">
+          <div style="flex:1">
+            <label>Category ID</label>
+            <input id="pub-category" data-testid="pub-category" value="28" />
+          </div>
+          <div style="flex:1">
+            <label>Privacy</label>
+            <select id="pub-privacy" data-testid="pub-privacy">
+              <option value="public">public</option>
+              <option value="unlisted">unlisted</option>
+              <option value="private">private</option>
+            </select>
+          </div>
+        </div>
+
+        <label>Publish at (IST) - leave blank to publish now</label>
+        <input id="pub-publish-at" data-testid="pub-publish-at" type="datetime-local" />
+
+        <label>Thumbnail URL (optional, YouTube only)</label>
+        <input id="pub-thumbnail" data-testid="pub-thumbnail" />
+        <label>First comment (optional, YouTube only)</label>
+        <input id="pub-first-comment" data-testid="pub-first-comment" />
+        <label>Social caption (Instagram / Facebook)</label>
+        <textarea id="pub-social-text" data-testid="pub-social-text" rows="2"></textarea>
+
+        <h3>3. Platforms</h3>
+        <div class="platform-grid">
+          <label class="chk"><input type="checkbox" id="chk-youtube" data-testid="chk-youtube" checked /> YouTube</label>
+          <label class="chk"><input type="checkbox" id="chk-ig-reel" data-testid="chk-ig-reel" checked /> Instagram Reel</label>
+          <label class="chk"><input type="checkbox" id="chk-ig-story" data-testid="chk-ig-story" /> Instagram Story</label>
+          <label class="chk"><input type="checkbox" id="chk-fb-reel" data-testid="chk-fb-reel" /> Facebook Reel</label>
+          <label class="chk"><input type="checkbox" id="chk-fb-story" data-testid="chk-fb-story" /> Facebook Story</label>
+        </div>
+
+        <div class="row" style="margin-top:12px">
+          <button id="btn-schedule" data-testid="publish-schedule-btn" class="btn primary">Schedule</button>
+          <button id="btn-publish-now" data-testid="publish-now-btn" class="btn secondary">Publish Now</button>
+        </div>
+
+        <div id="pub-results" data-testid="pub-results" class="results"></div>
+      </section>
     </main>
   </div>
 
