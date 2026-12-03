@@ -1080,6 +1080,39 @@ window.retryQueue = async (id, btn) => {
 
 $("btn-refresh-queue").onclick = () => loadQueue();
 
+$("btn-scan-drive").onclick = async () => {
+  const btn = $("btn-scan-drive");
+  const status = $("queue-scan-status");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Checking Drive';
+  status.textContent = "Looking inside gkhackter/queue ...";
+
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(FN + "/queue-worker?action=scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+      body: JSON.stringify({ action: "scan" }),
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error((out.results && out.results[0] && out.results[0].error) || out.error || "Scan failed");
+
+    if (!out.found) {
+      status.textContent = "Drive queue is empty — nothing to import.";
+    } else {
+      status.textContent =
+        "Found " + out.found + " file(s) in Drive queue → " + out.imported + " queued" +
+        (out.results && out.results[0] && out.results[0].skipped ? ", " + out.results[0].skipped + " duplicate(s) skipped" : "");
+    }
+    await loadQueue();
+  } catch (e) {
+    status.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Check Drive Queue Now";
+  }
+};
+
 /* ---------------- boot ---------------- */
 document.querySelectorAll("#mainNav .tab").forEach((b) => {
   b.onclick = () => switchView(b.dataset.view);
