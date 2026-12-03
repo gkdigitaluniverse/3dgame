@@ -34,6 +34,7 @@ function switchView(name) {
   document.querySelectorAll(".view").forEach((v) =>
     v.classList.toggle("active", v.id === "view-" + name)
   );
+  if (name === "queue") loadQueue();
   window.scrollTo(0, 0);
 }
 
@@ -63,6 +64,7 @@ async function initSession() {
 
   await loadDashboard();
   await loadVoiceAccounts(); // after login only: avoids the 406
+  await loadQueue();
 }
 
 $("loginBtn").onclick = async () => {
@@ -937,6 +939,146 @@ $("btn-send-urls").onclick = () => {
   if (driveUrls.thumb && $("yt-thumb")) $("yt-thumb").value = driveUrls.thumb;
   switchView("publish");
 };
+
+/* ---------------- Publish Queue ---------------- */
+let queueTimer = null;
+
+function queuePartIds() {
+  return $("queue-parts").value.split("\n").map(extractDriveId).filter(Boolean);
+}
+
+function renderQueuePreview() {
+  const box = $("queue-parts-preview");
+  const ids = queuePartIds();
+  if (!ids.length) { box.innerHTML = ""; return; }
+  box.innerHTML = ids.map((id, i) =>
+    '<div class="preview-item"><span>Part ' + (i + 1) + ': <code>' + esc(id) + "</code></span></div>"
+  ).join("");
+}
+
+$("queue-parts").addEventListener("input", renderQueuePreview);
+
+$("btn-save-queue").onclick = async () => {
+  const btn = $("btn-save-queue");
+  const status = $("queue-form-status");
+  const slug = $("queue-slug").value.trim();
+  const ids = queuePartIds();
+
+  if (!slug) { status.textContent = "Slug is required."; return; }
+  if (!ids.length) { status.textContent = "Add at least one Drive part."; return; }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Saving';
+  status.textContent = "";
+
+  try {
+    const { data: { user } } = await sb.auth.getUser();
+    const raw = $("queue-schedule").value;
+    const scheduleUtc = raw ? new Date(raw + ":00+05:30").toISOString() : null;
+
+    const { error } = await sb.from("publish_queue").insert({
+      user_id: user.id,
+      slug,
+      part_file_ids: ids,
+      thumbnail_file_id: extractDriveId($("queue-thumb").value) || null,
+      generate_variants: $("queue-variants").checked,
+      schedule_ist: scheduleUtc,
+      youtube_title: $("queue-yt-title").value.trim() || slug,
+      youtube_description: $("queue-yt-desc").value,
+      youtube_tags: $("queue-tags").value.trim(),
+      youtube_category_id: $("queue-category").value || "28",
+      social_caption: $("queue-caption").value.trim() || $("queue-yt-title").value.trim() || slug,
+      status: "queued",
+    });
+
+    if (error) throw new Error(error.message);
+
+    status.textContent = "Saved — the pipeline has started.";
+    $("queue-slug").value = "";
+    $("queue-parts").value = "";
+    renderQueuePreview();
+    await loadQueue();
+  } catch (e) {
+    status.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Save Entry";
+  }
+};
+
+const STATUS_COLOR = {
+  queued: "badge-off", sharing: "badge-warn", merging: "badge-warn",
+  scheduling: "badge-warn", scheduled: "badge-ok", partial: "badge-warn", failed: "badge-bad",
+};
+
+async function loadQueue() {
+  const { data: rows, error } = await sb.from("publish_queue")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  const body = $("queue-body");
+  if (error) { body.innerHTML = '<tr><td colspan="6">' + esc(error.message) + "</td></tr>"; return; }
+
+  if (!rows || !rows.length) {
+    body.innerHTML = '<tr><td colspan="6" class="muted">No entries yet.</td></tr>';
+  } else {
+    body.innerHTML = rows.map((r) => {
+      const yt = (r.publish_results || {}).youtube || {};
+      const ytLink = yt.url ? '<a href="' + esc(yt.url) + '" target="_blank" rel="noopener">Watch</a>' : "—";
+      const when = r.schedule_ist
+        ? new Date(r.schedule_ist).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: false })
+        : "—";
+      const detail = r.error_message
+        ? '<span class="err-text">' + esc(r.error_message) + "</span>"
+        : (r.release_urls && r.release_urls.master ? "Assets ready" : "—");
+      const canRetry = r.status === "failed" || r.status === "partial";
+
+      return '<tr>' +
+        '<td class="slug-cell">' + esc(r.slug) + "</td>" +
+        '<td><span class="badge ' + (STATUS_COLOR[r.status] || "badge-off") + '">' + esc(r.status) + "</span></td>" +
+        "<td>" + esc(when) + "</td>" +
+        "<td>" + ytLink + "</td>" +
+        '<td class="detail-cell">' + detail + "</td>" +
+        "<td>" + (canRetry
+          ? '<button class="btn secondary sm" onclick="retryQueue(\'' + r.id + '\', this)">Retry</button>'
+          : "") + "</td>" +
+        "</tr>";
+    }).join("");
+  }
+
+  const running = (rows || []).some((r) =>
+    ["queued", "sharing", "merging", "scheduling"].includes(r.status)
+  );
+  if (running && !queueTimer) {
+    queueTimer = setInterval(loadQueue, 8000);
+  } else if (!running && queueTimer) {
+    clearInterval(queueTimer);
+    queueTimer = null;
+  }
+}
+
+window.retryQueue = async (id, btn) => {
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(FN + "/queue-worker?action=retry", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+      body: JSON.stringify({ id }),
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || "Retry failed");
+    await loadQueue();
+  } catch (e) {
+    alert("Retry failed: " + e.message);
+    btn.disabled = false;
+    btn.textContent = "Retry";
+  }
+};
+
+$("btn-refresh-queue").onclick = () => loadQueue();
 
 /* ---------------- boot ---------------- */
 document.querySelectorAll("#mainNav .tab").forEach((b) => {

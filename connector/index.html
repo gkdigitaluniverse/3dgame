@@ -42,6 +42,7 @@
         <button class="tab" data-view="voice" data-testid="tab-voice">Voice Studio</button>
         <button class="tab" data-view="video" data-testid="tab-video">Video Hosting</button>
         <button class="tab" data-view="publish" data-testid="tab-publish">Publish Studio</button>
+        <button class="tab" data-view="queue" data-testid="tab-queue">Publish Queue</button>
       </nav>
 
       <!-- ---------- VIEW 1: CONNECTORS ---------- -->
@@ -359,6 +360,87 @@
               <button class="btn secondary" data-testid="fbstory-now" onclick="publishFBStory('now', this)">Publish FB Story Now</button>
             </div>
             <div class="results" id="res-fbstory" data-testid="res-fbstory"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- VIEW 5: PUBLISH QUEUE ---------- -->
+      <section id="view-queue" class="view">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>New Queue Entry</h2>
+              <p class="muted">Save a row and the pipeline runs by itself: share &rarr; merge &rarr; schedule.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label>Slug (release tag)</label>
+              <input id="queue-slug" data-testid="queue-slug" placeholder="day-05-subdomains-subfinder" />
+            </div>
+            <div>
+              <label>Schedule time (IST)</label>
+              <input id="queue-schedule" data-testid="queue-schedule" type="datetime-local" />
+            </div>
+          </div>
+
+          <label>Ordered Drive part links / IDs (one per line)</label>
+          <textarea id="queue-parts" data-testid="queue-parts" rows="5"
+            placeholder="Paste Google Drive links or File IDs (one per line, in exact playback order)"></textarea>
+          <div id="queue-parts-preview" data-testid="queue-parts-preview" class="preview-list"></div>
+
+          <div class="grid-2">
+            <div>
+              <label>Thumbnail Drive link / ID (optional)</label>
+              <input id="queue-thumb" data-testid="queue-thumb" />
+            </div>
+            <div class="align-end" style="padding-bottom:6px">
+              <label class="chk">
+                <input type="checkbox" id="queue-variants" data-testid="queue-variants" checked />
+                Auto-generate variants
+              </label>
+            </div>
+          </div>
+
+          <label>YouTube title</label>
+          <input id="queue-yt-title" data-testid="queue-yt-title" maxlength="100" />
+          <label>YouTube description</label>
+          <textarea id="queue-yt-desc" data-testid="queue-yt-desc" rows="2"></textarea>
+          <div class="grid-2">
+            <div>
+              <label>Tags (comma separated)</label>
+              <input id="queue-tags" data-testid="queue-tags" placeholder="shorts, ai, hindi" />
+            </div>
+            <div>
+              <label>Category ID</label>
+              <input id="queue-category" data-testid="queue-category" value="28" />
+            </div>
+          </div>
+          <label>Social caption (Instagram / Facebook)</label>
+          <textarea id="queue-caption" data-testid="queue-caption" rows="2"></textarea>
+
+          <div class="row" style="margin-top:16px">
+            <button id="btn-save-queue" data-testid="queue-save" class="btn primary">Save Entry</button>
+          </div>
+          <p id="queue-form-status" class="status-msg"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Queue</h2>
+              <p class="muted">Auto-refreshes while jobs are running.</p>
+            </div>
+            <button id="btn-refresh-queue" data-testid="queue-refresh" class="btn secondary">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="qtable" id="queue-table" data-testid="queue-table">
+              <thead>
+                <tr><th>Slug</th><th>Status</th><th>Schedule (IST)</th><th>YouTube</th><th>Details</th><th></th></tr>
+              </thead>
+              <tbody id="queue-body"></tbody>
+            </table>
           </div>
         </div>
       </section>
