@@ -116,6 +116,30 @@
             <input id="voice-download-url" data-testid="voice-download-url" readonly />
           </div>
         </div>
+
+        <!-- ===== Voice queue (Drive) ===== -->
+        <div class="card" id="voiceQueueCard">
+          <div class="card-head">
+            <div>
+              <h2>Voice Queue</h2>
+              <p class="muted">Drop a .json in gkhackter/voice-queue and it becomes an MP3 by itself.</p>
+            </div>
+            <button id="btn-scan-voice" data-testid="voice-scan-drive" class="btn ghost">Check Voice Queue Now</button>
+          </div>
+          <p id="voice-scan-status" data-testid="voice-scan-status" class="status-msg"></p>
+
+          <div class="table-wrap">
+            <table class="qtable" id="voice-queue-table" data-testid="voice-queue-table">
+              <thead>
+                <tr><th>Slug</th><th>Status</th><th>Account</th><th>Details</th><th></th></tr>
+              </thead>
+              <tbody id="voice-queue-body"></tbody>
+            </table>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button id="btn-refresh-voice" data-testid="voice-refresh" class="btn secondary">Refresh</button>
+          </div>
+        </div>
       </section>
 
       <!-- ---------- VIEW 3: VIDEO HOSTING ---------- -->

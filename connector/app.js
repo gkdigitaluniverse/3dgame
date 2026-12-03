@@ -35,6 +35,7 @@ function switchView(name) {
     v.classList.toggle("active", v.id === "view-" + name)
   );
   if (name === "queue") loadQueue();
+  if (name === "voice") loadVoiceQueue();
   window.scrollTo(0, 0);
 }
 
@@ -65,6 +66,7 @@ async function initSession() {
   await loadDashboard();
   await loadVoiceAccounts(); // after login only: avoids the 406
   await loadQueue();
+  await loadVoiceQueue();
 }
 
 $("loginBtn").onclick = async () => {
@@ -1110,6 +1112,99 @@ $("btn-scan-drive").onclick = async () => {
   } finally {
     btn.disabled = false;
     btn.textContent = "Check Drive Queue Now";
+  }
+};
+
+/* ---------------- Voice Queue (Drive) ---------------- */
+const VOICE_STATUS_COLOR = {
+  pending: "badge-off", generating: "badge-warn", uploading: "badge-warn",
+  done: "badge-ok", failed: "badge-bad",
+};
+
+async function loadVoiceQueue() {
+  const body = $("voice-queue-body");
+  if (!body) return;
+
+  const { data: rows, error } = await sb.from("voice_queue")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) { body.innerHTML = '<tr><td colspan="5">' + esc(error.message) + "</td></tr>"; return; }
+
+  if (!rows || !rows.length) {
+    body.innerHTML = '<tr><td colspan="5" class="muted">No voice jobs yet.</td></tr>';
+    return;
+  }
+
+  body.innerHTML = rows.map((r) => {
+    const detail = r.error_message
+      ? '<span class="err-text">' + esc(r.error_message) + "</span>"
+      : (r.audio_url ? '<a href="' + esc(r.audio_url) + '" target="_blank" rel="noopener">Open MP3</a>' : "—");
+    const canRetry = r.status === "failed";
+
+    return "<tr>" +
+      '<td class="slug-cell">' + esc(r.slug) + "</td>" +
+      '<td><span class="badge ' + (VOICE_STATUS_COLOR[r.status] || "badge-off") + '">' + esc(r.status) + "</span></td>" +
+      "<td>" + esc(r.account_used || "—") + "</td>" +
+      '<td class="detail-cell">' + detail + "</td>" +
+      "<td>" + (canRetry
+        ? '<button class="btn secondary sm" onclick="retryVoiceQueue(\'' + r.id + '\', this)">Retry</button>'
+        : "") + "</td>" +
+      "</tr>";
+  }).join("");
+}
+
+$("btn-refresh-voice").onclick = () => loadVoiceQueue();
+
+$("btn-scan-voice").onclick = async () => {
+  const btn = $("btn-scan-voice");
+  const status = $("voice-scan-status");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Checking Drive';
+  status.textContent = "Looking inside gkhackter/voice-queue ...";
+
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(FN + "/voice-queue-worker?action=scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+      body: JSON.stringify({ action: "scan" }),
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error((out.results && out.results[0] && out.results[0].error) || out.error || "Scan failed");
+
+    if (!out.found) {
+      status.textContent = "Voice queue is empty — nothing to import.";
+    } else {
+      status.textContent = "Found " + out.found + " file(s) → " + out.imported + " imported, " + out.processed + " processed";
+    }
+    await loadVoiceQueue();
+  } catch (e) {
+    status.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Check Voice Queue Now";
+  }
+};
+
+window.retryVoiceQueue = async (id, btn) => {
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(FN + "/voice-queue-worker?action=retry", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+      body: JSON.stringify({ id }),
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || "Retry failed");
+    await loadVoiceQueue();
+  } catch (e) {
+    alert("Retry failed: " + e.message);
+    btn.disabled = false;
+    btn.textContent = "Retry";
   }
 };
 
