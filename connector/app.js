@@ -703,6 +703,241 @@ $("yt-title").addEventListener("input", (e) => {
   $("yt-title-count").textContent = e.target.value.length + "/100";
 });
 
+/* ---------------- Drive parts → merge → release ---------------- */
+let drivePublic = {};   // file_id -> true
+let driveUrls = null;   // { master, reel, story, thumb }
+let pollTimer = null;
+
+function extractDriveId(line) {
+  const s = String(line || "").trim();
+  if (!s) return "";
+  let m = s.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/);
+  if (m) return m[1];
+  m = s.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  if (m) return m[1];
+  if (/^[A-Za-z0-9_-]{10,}$/.test(s)) return s;
+  return "";
+}
+
+function drivePartIds() {
+  return $("drive-parts").value.split("\n").map(extractDriveId).filter(Boolean);
+}
+
+function renderDrivePreview() {
+  const box = $("drive-parts-preview");
+  const ids = drivePartIds();
+  if (!ids.length) { box.innerHTML = ""; return; }
+  box.innerHTML = ids.map((id, i) =>
+    '<div class="preview-item"><span>Part ' + (i + 1) + ': <code>' + esc(id) + "</code></span>" +
+    '<span class="badge ' + (drivePublic[id] ? "badge-ok" : "badge-off") + '" id="drive-badge-' + i + '">' +
+    (drivePublic[id] ? "Public ✓" : "Not public") + "</span></div>"
+  ).join("");
+}
+
+$("drive-parts").addEventListener("input", renderDrivePreview);
+
+async function makeDrivePublic(ids) {
+  const { data: { session } } = await sb.auth.getSession();
+  const res = await fetch(FN + "/drive-merge", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+    body: JSON.stringify({ action: "make_public", file_ids: ids }),
+  });
+  return await res.json();
+}
+
+$("btn-make-public").onclick = async () => {
+  const btn = $("btn-make-public");
+  const status = $("drive-status");
+  const ids = drivePartIds();
+  const thumb = extractDriveId($("drive-thumb").value);
+  const all = thumb ? ids.concat([thumb]) : ids;
+
+  if (!all.length) { status.textContent = "Paste at least one Drive link or ID."; return; }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Sharing';
+  status.textContent = "Making " + all.length + " file(s) public...";
+
+  try {
+    const out = await makeDrivePublic(all);
+    if (!out.ok && !out.results) throw new Error(out.error || "Failed");
+
+    (out.results || []).forEach((r) => { drivePublic[r.file_id] = r.ok; });
+    renderDrivePreview();
+
+    const failed = (out.results || []).filter((r) => !r.ok);
+    status.textContent = failed.length
+      ? failed.length + " file(s) could not be shared: " + (failed[0].error || "unknown error")
+      : "All " + (out.results || []).length + " file(s) are public.";
+  } catch (e) {
+    status.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Make Files Public on Drive";
+  }
+};
+
+$("btn-merge-upload").onclick = async () => {
+  const btn = $("btn-merge-upload");
+  const status = $("drive-status");
+  const ids = drivePartIds();
+  const tag = $("drive-tag").value.trim();
+  const output = $("drive-output").value.trim() || tag;
+  const thumb = extractDriveId($("drive-thumb").value);
+
+  if (!ids.length) { status.textContent = "Paste the ordered Drive parts first."; return; }
+  if (!tag) { status.textContent = "Release tag is required."; return; }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Working';
+  $("drive-results").innerHTML = "";
+
+  try {
+    // 1) make sure everything is public
+    const need = ids.concat(thumb ? [thumb] : []).filter((id) => !drivePublic[id]);
+    if (need.length) {
+      status.textContent = "Sharing " + need.length + " file(s) first...";
+      const pub = await makeDrivePublic(need);
+      (pub.results || []).forEach((r) => { drivePublic[r.file_id] = r.ok; });
+      renderDrivePreview();
+      const failed = (pub.results || []).filter((r) => !r.ok);
+      if (failed.length) throw new Error("Could not share " + failed[0].file_id + ": " + (failed[0].error || ""));
+    }
+
+    // 2) trigger the workflow
+    status.textContent = "Triggering GitHub Actions...";
+    const { data: { session } } = await sb.auth.getSession();
+    const trig = await fetch(FN + "/drive-merge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+      body: JSON.stringify({
+        action: "trigger",
+        release_tag: tag,
+        output_name: output,
+        part_file_ids: ids,
+        thumbnail_file_id: thumb || "",
+        generate_variants: $("drive-variants").checked,
+      }),
+    });
+    const t = await trig.json();
+    if (!t.ok) throw new Error(t.error || "Could not start the workflow");
+
+    addResult("drive-results", "Queued", true, "Workflow started for tag " + tag);
+    await pollDriveStatus(tag, output);
+  } catch (e) {
+    status.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Merge & Upload to GitHub Release";
+  }
+};
+
+async function pollDriveStatus(tag, output) {
+  const status = $("drive-status");
+  if (pollTimer) clearInterval(pollTimer);
+
+  let ticks = 0;
+  return new Promise((resolve) => {
+    const check = async () => {
+      ticks++;
+      try {
+        const { data: { session } } = await sb.auth.getSession();
+        const res = await fetch(FN + "/drive-merge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+          body: JSON.stringify({ action: "status", release_tag: tag }),
+        });
+        const out = await res.json();
+
+        const wf = out.workflow || {};
+        status.textContent = "Workflow: " + (wf.status || "queued") +
+          (wf.conclusion ? " / " + wf.conclusion : "") +
+          " — assets: " + ((out.assets || []).length);
+
+        const done = wf.status === "completed";
+        const hasAssets = (out.assets || []).length > 0;
+
+        if (hasAssets && (done || ticks > 6)) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          showDriveUrls(tag, output, out.assets || [], wf);
+          resolve();
+          return;
+        }
+        if (done && !hasAssets) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          addResult("drive-results", "Workflow", false, "Finished as " + (wf.conclusion || "unknown") + " without assets. Open " + (wf.html_url || "Actions"));
+          resolve();
+          return;
+        }
+        if (ticks > 120) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          status.textContent = "Still running — check the Actions tab for " + tag;
+          resolve();
+        }
+      } catch (e) {
+        status.textContent = "Polling error: " + e.message;
+      }
+    };
+    check();
+    pollTimer = setInterval(check, 5000);
+  });
+}
+
+function showDriveUrls(tag, output, assets, wf) {
+  const find = (name) => (assets.find((a) => a.name === name) || {}).url || null;
+  driveUrls = {
+    master: find(output + ".mp4"),
+    reel: find(output + "-ig-reel.mp4"),
+    story: find(output + "-story-55s.mp4"),
+    thumb: find("thumbnail.jpg"),
+  };
+
+  const rows = [
+    ["Master Video", driveUrls.master],
+    ["IG/FB Reel", driveUrls.reel],
+    ["55s Story", driveUrls.story],
+    ["Thumbnail", driveUrls.thumb],
+  ].filter((r) => r[1]);
+
+  const box = $("drive-urls");
+  if (!rows.length) {
+    addResult("drive-results", "Release", false, "No matching assets found for " + tag);
+    return;
+  }
+
+  box.innerHTML = rows.map(([label, url], i) =>
+    '<div class="url-item"><div><strong>' + label + '</strong><div class="url-text" id="drive-url-' + i + '">' + esc(url) + '</div></div>' +
+    '<button class="btn secondary sm" onclick="copyDriveUrl(' + i + ')">Copy</button></div>'
+  ).join("");
+  box.classList.remove("hidden");
+  $("btn-send-urls").classList.remove("hidden");
+
+  window.__driveRows = rows;
+  addResult("drive-results", "Release ready", true, "https://github.com/gkdigitaluniverse/gk-video-engine/releases/tag/" + tag);
+  $("drive-status").textContent = "Done — " + rows.length + " asset(s) uploaded.";
+}
+
+window.copyDriveUrl = (i) => {
+  const rows = window.__driveRows || [];
+  if (rows[i]) navigator.clipboard.writeText(rows[i][1]);
+};
+
+$("btn-send-urls").onclick = () => {
+  if (!driveUrls) return;
+  const set = (id, val) => { if (val && $(id)) $(id).value = val; };
+  set("yt-url", driveUrls.master);
+  set("igreel-url", driveUrls.reel || driveUrls.master);
+  set("igstory-url", driveUrls.story || driveUrls.master);
+  set("fbreel-url", driveUrls.reel || driveUrls.master);
+  set("fbstory-url", driveUrls.story || driveUrls.master);
+  if (driveUrls.thumb && $("yt-thumb")) $("yt-thumb").value = driveUrls.thumb;
+  switchView("publish");
+};
+
 /* ---------------- boot ---------------- */
 document.querySelectorAll("#mainNav .tab").forEach((b) => {
   b.onclick = () => switchView(b.dataset.view);

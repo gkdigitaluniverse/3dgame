@@ -147,6 +147,55 @@
           </div>
           <button id="btn-send-to-publish" class="btn ghost" style="margin-top:12px">Send this URL to all Publish tabs</button>
         </div>
+
+        <!-- ===== Drive parts -> merge -> release ===== -->
+        <div class="card" id="drivePipeline">
+          <div class="card-head">
+            <div>
+              <h2>Drive Parts &rarr; Public &rarr; Merge &rarr; Release</h2>
+              <p class="muted">Paste ordered Drive parts. They get shared publicly, merged by GitHub Actions, and uploaded to a Release.</p>
+            </div>
+          </div>
+
+          <label>Ordered video parts (one per line)</label>
+          <textarea id="drive-parts" data-testid="drive-parts" rows="6"
+            placeholder="Paste Google Drive links or File IDs (one per line, in exact playback order: part01, part02, ...)"></textarea>
+          <div id="drive-parts-preview" data-testid="drive-parts-preview" class="preview-list"></div>
+
+          <div class="grid-2">
+            <div>
+              <label>Thumbnail Drive link / ID (optional)</label>
+              <input id="drive-thumb" data-testid="drive-thumb" placeholder="thumbnail.jpg" />
+            </div>
+            <div>
+              <label>Release tag</label>
+              <input id="drive-tag" data-testid="drive-tag" placeholder="day-05-subdomains-subfinder" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label>Output base filename (optional)</label>
+              <input id="drive-output" data-testid="drive-output" placeholder="defaults to the release tag" />
+            </div>
+            <div class="align-end" style="padding-bottom:6px">
+              <label class="chk">
+                <input type="checkbox" id="drive-variants" data-testid="drive-variants" checked />
+                Auto-generate IG/FB Reel (0.2s cover) &amp; 55s Story variants
+              </label>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:16px">
+            <button id="btn-make-public" data-testid="drive-make-public" class="btn secondary">Make Files Public on Drive</button>
+            <button id="btn-merge-upload" data-testid="drive-merge-upload" class="btn primary">Merge &amp; Upload to GitHub Release</button>
+          </div>
+
+          <p id="drive-status" class="status-msg"></p>
+          <div id="drive-results" class="results" data-testid="drive-results"></div>
+          <div id="drive-urls" class="url-grid hidden" data-testid="drive-urls"></div>
+          <button id="btn-send-urls" data-testid="send-urls-publish" class="btn ghost hidden" style="margin-top:12px">Send URLs to Publish Studio</button>
+        </div>
       </section>
 
       <!-- ---------- VIEW 4: PUBLISH ---------- -->

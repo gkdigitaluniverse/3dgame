@@ -358,6 +358,55 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 
 audio { width: 100%; margin: 14px 0; border-radius: 10px; }
 
+/* ---------- drive pipeline ---------- */
+.chk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #dbe2ee;
+  margin: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  cursor: pointer;
+}
+.chk input { width: auto; accent-color: var(--accent); }
+
+.preview-list { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+.preview-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: #0c0f15;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: #b6c1d2;
+}
+.preview-item code { color: #9db4ff; font-size: 12px; }
+
+.url-grid { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.url-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: #0c0f15;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.url-text {
+  color: #8fb0ff;
+  font-size: 12px;
+  word-break: break-all;
+  margin-top: 2px;
+}
+
 /* ---------- modal ---------- */
 .modal {
   position: fixed; inset: 0;
