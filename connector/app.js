@@ -1138,9 +1138,15 @@ async function loadVoiceQueue() {
   }
 
   body.innerHTML = rows.map((r) => {
+    const driveLink = r.drive_url || (r.audio_file_id ? "https://drive.google.com/uc?export=download&id=" + r.audio_file_id : null);
+    const viewLink = r.audio_file_id ? "https://drive.google.com/file/d/" + r.audio_file_id + "/view" : null;
+
     const detail = r.error_message
       ? '<span class="err-text">' + esc(r.error_message) + "</span>"
-      : (r.audio_url ? '<a href="' + esc(r.audio_url) + '" target="_blank" rel="noopener">Open MP3</a>' : "—");
+      : (driveLink
+          ? '<a href="' + esc(viewLink || driveLink) + '" target="_blank" rel="noopener">Open in Drive</a>' +
+            ' &middot; <a href="' + esc(driveLink) + '" target="_blank" rel="noopener">Direct MP3</a>'
+          : "—");
     const canRetry = r.status === "failed";
 
     return "<tr>" +
