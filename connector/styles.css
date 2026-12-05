@@ -268,6 +268,20 @@ a.btn { text-decoration: none; display: inline-block; text-align: center; }
 .qtable a { color: #9db4ff; }
 .err-text { color: #fda4af; white-space: pre-wrap; word-break: break-word; }
 
+.card.is-paused { opacity: 0.72; border-color: #3a3f4d; }
+.card.is-paused .card-head h2::after {
+  content: "PAUSED";
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  vertical-align: middle;
+}
+
 #video-upload-status { white-space: pre-wrap; word-break: break-word; max-width: 100%; }
 
 .verify-result { margin-top: 10px; font-size: 13px; }

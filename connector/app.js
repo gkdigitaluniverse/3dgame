@@ -1166,6 +1166,12 @@ $("btn-refresh-voice").onclick = () => loadVoiceQueue();
 $("btn-scan-voice").onclick = async () => {
   const btn = $("btn-scan-voice");
   const status = $("voice-scan-status");
+
+  if (window.APP_CONFIG.FEATURES && window.APP_CONFIG.FEATURES.voiceQueue === false) {
+    status.textContent = "Paused — this pipeline is switched off, nothing will run.";
+    return;
+  }
+
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> Checking Drive';
   status.textContent = "Looking inside gkhackter/voice-queue ...";
@@ -1215,6 +1221,25 @@ window.retryVoiceQueue = async (id, btn) => {
 };
 
 /* ---------------- boot ---------------- */
+function applyFeatureFlags() {
+  const features = window.APP_CONFIG.FEATURES || {};
+
+  if (features.voiceQueue === false) {
+    const btn = $("btn-scan-voice");
+    const status = $("voice-scan-status");
+    const card = $("voiceQueueCard");
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Paused";
+      btn.title = "Voice queue is paused. Nothing will run.";
+    }
+    if (status) status.textContent = "Paused — this pipeline is switched off. Existing jobs stay in the list below.";
+    if (card) card.classList.add("is-paused");
+  }
+}
+
+applyFeatureFlags();
 document.querySelectorAll("#mainNav .tab").forEach((b) => {
   b.onclick = () => switchView(b.dataset.view);
 });
