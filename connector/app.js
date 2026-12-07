@@ -993,7 +993,13 @@ $("btn-save-queue").onclick = async () => {
       status: "queued",
     });
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === "23505" && String(error.message).includes("one_per_day")) {
+        const day = (slug.match(/day-[0-9]+/i) || [slug])[0];
+        throw new Error("A video for " + day + " already exists in the queue. Only one video per day is allowed — remove the existing one first.");
+      }
+      throw new Error(error.message);
+    }
 
     status.textContent = "Saved — the pipeline has started.";
     $("queue-slug").value = "";
@@ -1010,7 +1016,8 @@ $("btn-save-queue").onclick = async () => {
 
 const STATUS_COLOR = {
   queued: "badge-off", sharing: "badge-warn", merging: "badge-warn",
-  scheduling: "badge-warn", scheduled: "badge-ok", partial: "badge-warn", failed: "badge-bad",
+  scheduling: "badge-warn", scheduled: "badge-ok", partial: "badge-warn",
+  failed: "badge-bad", removed: "badge-off",
 };
 
 async function loadQueue() {
@@ -1020,14 +1027,16 @@ async function loadQueue() {
     .limit(50);
 
   const body = $("queue-body");
-  if (error) { body.innerHTML = '<tr><td colspan="6">' + esc(error.message) + "</td></tr>"; return; }
+  if (error) { body.innerHTML = '<tr><td colspan="7">' + esc(error.message) + "</td></tr>"; return; }
 
   if (!rows || !rows.length) {
-    body.innerHTML = '<tr><td colspan="6" class="muted">No entries yet.</td></tr>';
+    body.innerHTML = '<tr><td colspan="7" class="muted">No entries yet.</td></tr>';
   } else {
     body.innerHTML = rows.map((r) => {
       const yt = (r.publish_results || {}).youtube || {};
-      const ytLink = yt.url ? '<a href="' + esc(yt.url) + '" target="_blank" rel="noopener">Watch</a>' : "—";
+      const ytLink = yt.url && !yt.removed
+        ? '<a href="' + esc(yt.url) + '" target="_blank" rel="noopener">Watch</a>'
+        : "—";
       const when = r.schedule_ist
         ? new Date(r.schedule_ist).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: false })
         : "—";
@@ -1035,15 +1044,19 @@ async function loadQueue() {
         ? '<span class="err-text">' + esc(r.error_message) + "</span>"
         : (r.release_urls && r.release_urls.master ? "Assets ready" : "—");
       const canRetry = r.status === "failed" || r.status === "partial";
+      const canRemove = ["scheduled", "partial", "scheduling", "merging", "failed"].includes(r.status);
 
       return '<tr>' +
+        '<td class="slug-cell">' + esc(r.day_key || "—") + "</td>" +
         '<td class="slug-cell">' + esc(r.slug) + "</td>" +
         '<td><span class="badge ' + (STATUS_COLOR[r.status] || "badge-off") + '">' + esc(r.status) + "</span></td>" +
         "<td>" + esc(when) + "</td>" +
         "<td>" + ytLink + "</td>" +
         '<td class="detail-cell">' + detail + "</td>" +
         "<td>" + (canRetry
-          ? '<button class="btn secondary sm" onclick="retryQueue(\'' + r.id + '\', this)">Retry</button>'
+          ? '<button class="btn secondary sm" onclick="retryQueue(\'' + r.id + '\', this)">Retry</button> '
+          : "") + (canRemove
+          ? '<button class="btn ghost sm" onclick="removeQueue(\'' + r.slug + '\', this)">Remove</button>'
           : "") + "</td>" +
         "</tr>";
     }).join("");
@@ -1081,6 +1094,32 @@ window.retryQueue = async (id, btn) => {
 };
 
 $("btn-refresh-queue").onclick = () => loadQueue();
+
+window.removeQueue = async (slug, btn) => {
+  const ok = confirm(
+    "Remove " + slug + "?\n\nThis deletes the video from YouTube and marks the row removed. " +
+    "It cannot be undone."
+  );
+  if (!ok) return;
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(FN + "/queue-worker?action=remove", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+      body: JSON.stringify({ slug }),
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || "Remove failed");
+    await loadQueue();
+  } catch (e) {
+    alert("Remove failed: " + e.message);
+    btn.disabled = false;
+    btn.textContent = "Remove";
+  }
+};
 
 $("btn-scan-drive").onclick = async () => {
   const btn = $("btn-scan-drive");
