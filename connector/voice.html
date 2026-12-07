@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04050c" />
+  <title>Voice Studio — GK Connector Bridge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body data-page="voice">
+  <div class="bg-stage"></div>
+  <div class="bg-grid"></div>
+  <canvas id="gl" aria-hidden="true"></canvas>
+
+  <header class="app-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">GK</span>
+      <span>Connector Bridge</span>
+    </a>
+    <nav class="tabs" id="mainNav" aria-label="Main">
+        <a class="tab" href="index.html" data-page="dashboard">Dashboard</a>
+        <a class="tab" href="connectors.html" data-page="connectors">Connectors</a>
+        <a class="tab" href="voice.html" data-page="voice">Voice Studio</a>
+        <a class="tab" href="hosting.html" data-page="video">Video Hosting</a>
+        <a class="tab" href="publish.html" data-page="publish">Publish Studio</a>
+        <a class="tab" href="queue.html" data-page="queue">Publish Queue</a>
+    </nav>
+    <div class="header-right">
+      <span id="userEmail" class="muted"></span>
+      <button id="logoutBtn" class="btn ghost sm hidden">Logout</button>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <main class="app">
+    <section id="authSection" class="card auth-card hidden">
+      <h2>Sign in</h2>
+      <p class="muted">Email + password. No verification step.</p>
+      <label>Email</label>
+      <input id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" />
+      <label>Password</label>
+      <input id="passwordInput" type="password" placeholder="min 6 characters" autocomplete="current-password" />
+      <div class="row" style="margin-top:14px">
+        <button id="loginBtn" class="btn">Login</button>
+        <button id="signupBtn" class="btn secondary">Sign Up</button>
+      </div>
+      <p id="authMsg" class="status-msg"></p>
+    </section>
+
+    <div id="appSection" class="hidden">
+<section id="view-voice" class="view active">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Voice Studio</h2>
+              <p class="muted">ElevenLabs eleven_v4 with Aarush. Audio tags like [serious] work.</p>
+            </div>
+          </div>
+
+          <div id="voice-chips" class="chip-row"></div>
+
+          <label>Script</label>
+          <textarea id="voice-script" data-testid="voice-script" rows="7"
+            placeholder="[serious] आज हम एक ज़रूरी बात करेंगे... [excited] चलिए शुरू करते हैं!"></textarea>
+
+          <div class="grid-2">
+            <div>
+              <label>Account</label>
+              <select id="voice-account" data-testid="voice-account"></select>
+            </div>
+            <div class="align-end">
+              <button id="btn-generate-voice" data-testid="voice-generate-btn" class="btn primary">Generate</button>
+            </div>
+          </div>
+
+          <p id="voice-status" class="status-msg"></p>
+
+          <div id="voice-result" class="hidden">
+            <audio id="voice-audio" data-testid="voice-audio" controls></audio>
+            <div class="row">
+              <a id="voice-download-btn" data-testid="voice-download-btn" class="btn primary" download="voiceover.mp3" href="#">Download MP3</a>
+              <button id="btn-copy-voice" class="btn secondary">Copy URL</button>
+            </div>
+            <label>Direct public MP3 URL</label>
+            <input id="voice-download-url" data-testid="voice-download-url" readonly />
+          </div>
+        </div>
+
+        <!-- ===== Voice queue (Drive) ===== -->
+        <div class="card" id="voiceQueueCard">
+          <div class="card-head">
+            <div>
+              <h2>Voice Queue</h2>
+              <p class="muted">Drop a .json in gkhackter/voice-queue and it becomes an MP3 by itself.</p>
+            </div>
+            <button id="btn-scan-voice" data-testid="voice-scan-drive" class="btn ghost">Check Voice Queue Now</button>
+          </div>
+          <p id="voice-scan-status" data-testid="voice-scan-status" class="status-msg"></p>
+
+          <div class="table-wrap">
+            <table class="qtable" id="voice-queue-table" data-testid="voice-queue-table">
+              <thead>
+                <tr><th>Slug</th><th>Status</th><th>Account</th><th>Details</th><th></th></tr>
+              </thead>
+              <tbody id="voice-queue-body"></tbody>
+            </table>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button id="btn-refresh-voice" data-testid="voice-refresh" class="btn secondary">Refresh</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="assets/js/core.js"></script>
+</body>
+</html>

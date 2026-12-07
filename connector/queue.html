@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04050c" />
+  <title>Publish Queue — GK Connector Bridge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body data-page="queue">
+  <div class="bg-stage"></div>
+  <div class="bg-grid"></div>
+  <canvas id="gl" aria-hidden="true"></canvas>
+
+  <header class="app-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">GK</span>
+      <span>Connector Bridge</span>
+    </a>
+    <nav class="tabs" id="mainNav" aria-label="Main">
+        <a class="tab" href="index.html" data-page="dashboard">Dashboard</a>
+        <a class="tab" href="connectors.html" data-page="connectors">Connectors</a>
+        <a class="tab" href="voice.html" data-page="voice">Voice Studio</a>
+        <a class="tab" href="hosting.html" data-page="video">Video Hosting</a>
+        <a class="tab" href="publish.html" data-page="publish">Publish Studio</a>
+        <a class="tab" href="queue.html" data-page="queue">Publish Queue</a>
+    </nav>
+    <div class="header-right">
+      <span id="userEmail" class="muted"></span>
+      <button id="logoutBtn" class="btn ghost sm hidden">Logout</button>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <main class="app">
+    <section id="authSection" class="card auth-card hidden">
+      <h2>Sign in</h2>
+      <p class="muted">Email + password. No verification step.</p>
+      <label>Email</label>
+      <input id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" />
+      <label>Password</label>
+      <input id="passwordInput" type="password" placeholder="min 6 characters" autocomplete="current-password" />
+      <div class="row" style="margin-top:14px">
+        <button id="loginBtn" class="btn">Login</button>
+        <button id="signupBtn" class="btn secondary">Sign Up</button>
+      </div>
+      <p id="authMsg" class="status-msg"></p>
+    </section>
+
+    <div id="appSection" class="hidden">
+<section id="view-queue" class="view active">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>New Queue Entry</h2>
+              <p class="muted">Save a row and the pipeline runs by itself: share &rarr; merge &rarr; schedule.</p>
+            </div>
+            <button id="btn-scan-drive" data-testid="queue-scan-drive" class="btn ghost">Check Drive Queue Now</button>
+          </div>
+          <p id="queue-scan-status" data-testid="queue-scan-status" class="status-msg"></p>
+
+          <div class="grid-2">
+            <div>
+              <label>Slug (release tag)</label>
+              <input id="queue-slug" data-testid="queue-slug" placeholder="day-05-subdomains-subfinder" />
+            </div>
+            <div>
+              <label>Schedule time (IST)</label>
+              <input id="queue-schedule" data-testid="queue-schedule" type="datetime-local" />
+            </div>
+          </div>
+
+          <label>Ordered Drive part links / IDs (one per line)</label>
+          <textarea id="queue-parts" data-testid="queue-parts" rows="5"
+            placeholder="Paste Google Drive links or File IDs (one per line, in exact playback order)"></textarea>
+          <div id="queue-parts-preview" data-testid="queue-parts-preview" class="preview-list"></div>
+
+          <div class="grid-2">
+            <div>
+              <label>Thumbnail Drive link / ID (optional)</label>
+              <input id="queue-thumb" data-testid="queue-thumb" />
+            </div>
+            <div class="align-end" style="padding-bottom:6px">
+              <label class="chk">
+                <input type="checkbox" id="queue-variants" data-testid="queue-variants" checked />
+                Auto-generate variants
+              </label>
+            </div>
+          </div>
+
+          <label>YouTube title</label>
+          <input id="queue-yt-title" data-testid="queue-yt-title" maxlength="100" />
+          <label>YouTube description</label>
+          <textarea id="queue-yt-desc" data-testid="queue-yt-desc" rows="2"></textarea>
+          <div class="grid-2">
+            <div>
+              <label>Tags (comma separated)</label>
+              <input id="queue-tags" data-testid="queue-tags" placeholder="shorts, ai, hindi" />
+            </div>
+            <div>
+              <label>Category ID</label>
+              <input id="queue-category" data-testid="queue-category" value="28" />
+            </div>
+          </div>
+          <label>Social caption (Instagram / Facebook)</label>
+          <textarea id="queue-caption" data-testid="queue-caption" rows="2"></textarea>
+
+          <div class="row" style="margin-top:16px">
+            <button id="btn-save-queue" data-testid="queue-save" class="btn primary">Save Entry</button>
+          </div>
+          <p id="queue-form-status" class="status-msg"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Queue</h2>
+              <p class="muted">Auto-refreshes while jobs are running.</p>
+            </div>
+            <button id="btn-refresh-queue" data-testid="queue-refresh" class="btn secondary">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="qtable" id="queue-table" data-testid="queue-table">
+              <thead>
+                <tr><th>Day</th><th>Slug</th><th>Status</th><th>Schedule (IST)</th><th>YouTube</th><th>Details</th><th></th></tr>
+              </thead>
+              <tbody id="queue-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="assets/js/core.js"></script>
+</body>
+</html>

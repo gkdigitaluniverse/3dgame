@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04050c" />
+  <title>Publish Studio — GK Connector Bridge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body data-page="publish">
+  <div class="bg-stage"></div>
+  <div class="bg-grid"></div>
+  <canvas id="gl" aria-hidden="true"></canvas>
+
+  <header class="app-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">GK</span>
+      <span>Connector Bridge</span>
+    </a>
+    <nav class="tabs" id="mainNav" aria-label="Main">
+        <a class="tab" href="index.html" data-page="dashboard">Dashboard</a>
+        <a class="tab" href="connectors.html" data-page="connectors">Connectors</a>
+        <a class="tab" href="voice.html" data-page="voice">Voice Studio</a>
+        <a class="tab" href="hosting.html" data-page="video">Video Hosting</a>
+        <a class="tab" href="publish.html" data-page="publish">Publish Studio</a>
+        <a class="tab" href="queue.html" data-page="queue">Publish Queue</a>
+    </nav>
+    <div class="header-right">
+      <span id="userEmail" class="muted"></span>
+      <button id="logoutBtn" class="btn ghost sm hidden">Logout</button>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <main class="app">
+    <section id="authSection" class="card auth-card hidden">
+      <h2>Sign in</h2>
+      <p class="muted">Email + password. No verification step.</p>
+      <label>Email</label>
+      <input id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" />
+      <label>Password</label>
+      <input id="passwordInput" type="password" placeholder="min 6 characters" autocomplete="current-password" />
+      <div class="row" style="margin-top:14px">
+        <button id="loginBtn" class="btn">Login</button>
+        <button id="signupBtn" class="btn secondary">Sign Up</button>
+      </div>
+      <p id="authMsg" class="status-msg"></p>
+    </section>
+
+    <div id="appSection" class="hidden">
+<section id="view-publish" class="view active">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Publish Studio</h2>
+              <p class="muted">One tab per platform. Each has its own buttons and result.</p>
+            </div>
+            <button id="btn-apply-all" class="btn secondary" data-testid="apply-video-all">Apply Video URL to All Tabs</button>
+          </div>
+
+          <nav class="subtabs" id="pubNav">
+            <button class="subtab active" data-pub="yt" data-testid="pub-tab-youtube">YouTube</button>
+            <button class="subtab" data-pub="igreel" data-testid="pub-tab-igreel">Instagram Reel</button>
+            <button class="subtab" data-pub="igstory" data-testid="pub-tab-igstory">Instagram Story</button>
+            <button class="subtab" data-pub="fbreel" data-testid="pub-tab-fbreel">Facebook Reel</button>
+            <button class="subtab" data-pub="fbstory" data-testid="pub-tab-fbstory">Facebook Story</button>
+          </nav>
+
+          <!-- YouTube -->
+          <div class="pub-panel active" id="pub-yt">
+            <label>Video MP4 URL</label>
+            <input id="yt-url" data-testid="yt-url" placeholder="https://.../video.mp4" />
+            <div class="label-row">
+              <label>Title</label>
+              <span id="yt-title-count" class="counter">0/100</span>
+            </div>
+            <input id="yt-title" data-testid="yt-title" maxlength="100" placeholder="Video title" />
+            <label>Description</label>
+            <textarea id="yt-desc" data-testid="yt-desc" rows="3"></textarea>
+            <div class="grid-2">
+              <div>
+                <label>Tags (comma separated)</label>
+                <input id="yt-tags" data-testid="yt-tags" placeholder="shorts, ai, hindi" />
+              </div>
+              <div>
+                <label>Category ID</label>
+                <input id="yt-category" data-testid="yt-category" value="28" />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label>Privacy</label>
+                <select id="yt-privacy" data-testid="yt-privacy">
+                  <option value="public">public</option>
+                  <option value="unlisted">unlisted</option>
+                  <option value="private">private</option>
+                </select>
+              </div>
+              <div>
+                <label>Publish at (IST)</label>
+                <input id="yt-publish-at" data-testid="yt-publish-at" type="datetime-local" />
+              </div>
+            </div>
+            <label>Thumbnail URL (16:9 JPG/PNG)</label>
+            <input id="yt-thumb" data-testid="yt-thumb" />
+            <label>First comment</label>
+            <input id="yt-comment" data-testid="yt-comment" />
+            <p class="hint">made_for_kids: false &middot; contains_synthetic_media: true &middot; notify_subscribers: true &middot; scheduling forces private</p>
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" data-testid="yt-schedule" onclick="publishYouTube('schedule', this)">Schedule YouTube</button>
+              <button class="btn secondary" data-testid="yt-now" onclick="publishYouTube('now', this)">Publish YouTube Now</button>
+            </div>
+            <div class="results" id="res-yt" data-testid="res-youtube"></div>
+          </div>
+
+          <!-- Instagram Reel -->
+          <div class="pub-panel" id="pub-igreel">
+            <label>Reel video URL (9:16)</label>
+            <input id="igreel-url" data-testid="igreel-url" placeholder="https://.../reel.mp4" />
+            <label>Caption + hashtags</label>
+            <textarea id="igreel-caption" data-testid="igreel-caption" rows="3"></textarea>
+            <div class="grid-2">
+              <div>
+                <label>Share to feed</label>
+                <select id="igreel-feed" data-testid="igreel-feed">
+                  <option value="true">true</option>
+                  <option value="false">false</option>
+                </select>
+              </div>
+              <div>
+                <label>AI generated</label>
+                <select id="igreel-ai" data-testid="igreel-ai">
+                  <option value="true">true</option>
+                  <option value="false">false</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label>Cover frame offset (ms)</label>
+                <input id="igreel-offset" data-testid="igreel-offset" value="0" />
+              </div>
+              <div>
+                <label>Schedule time (IST)</label>
+                <input id="igreel-at" data-testid="igreel-at" type="datetime-local" />
+              </div>
+            </div>
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" data-testid="igreel-schedule" onclick="publishIGReel('schedule', this)">Schedule IG Reel</button>
+              <button class="btn secondary" data-testid="igreel-now" onclick="publishIGReel('now', this)">Publish IG Reel Now</button>
+            </div>
+            <div class="results" id="res-igreel" data-testid="res-igreel"></div>
+          </div>
+
+          <!-- Instagram Story -->
+          <div class="pub-panel" id="pub-igstory">
+            <label>Story video URL <span class="warn-tag">max 60s</span></label>
+            <input id="igstory-url" data-testid="igstory-url" placeholder="https://.../story.mp4" />
+            <label>Short story text + hashtags</label>
+            <textarea id="igstory-text" data-testid="igstory-text" rows="2"></textarea>
+            <div class="grid-2">
+              <div>
+                <label>AI generated</label>
+                <select id="igstory-ai" data-testid="igstory-ai">
+                  <option value="true">true</option>
+                  <option value="false">false</option>
+                </select>
+              </div>
+              <div>
+                <label>Schedule time (IST)</label>
+                <input id="igstory-at" data-testid="igstory-at" type="datetime-local" />
+              </div>
+            </div>
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" data-testid="igstory-schedule" onclick="publishIGStory('schedule', this)">Schedule IG Story</button>
+              <button class="btn secondary" data-testid="igstory-now" onclick="publishIGStory('now', this)">Publish IG Story Now</button>
+            </div>
+            <div class="results" id="res-igstory" data-testid="res-igstory"></div>
+          </div>
+
+          <!-- Facebook Reel -->
+          <div class="pub-panel" id="pub-fbreel">
+            <label>Reel video URL</label>
+            <input id="fbreel-url" data-testid="fbreel-url" placeholder="https://.../reel.mp4" />
+            <label>Reel title</label>
+            <input id="fbreel-title" data-testid="fbreel-title" />
+            <label>Caption + hashtags</label>
+            <textarea id="fbreel-caption" data-testid="fbreel-caption" rows="3"></textarea>
+            <label>Schedule time (IST)</label>
+            <input id="fbreel-at" data-testid="fbreel-at" type="datetime-local" />
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" data-testid="fbreel-schedule" onclick="publishFBReel('schedule', this)">Schedule FB Reel</button>
+              <button class="btn secondary" data-testid="fbreel-now" onclick="publishFBReel('now', this)">Publish FB Reel Now</button>
+            </div>
+            <div class="results" id="res-fbreel" data-testid="res-fbreel"></div>
+          </div>
+
+          <!-- Facebook Story -->
+          <div class="pub-panel" id="pub-fbstory">
+            <label>Story video URL <span class="warn-tag">max 60s</span></label>
+            <input id="fbstory-url" data-testid="fbstory-url" placeholder="https://.../story.mp4" />
+            <label>Short story text</label>
+            <textarea id="fbstory-text" data-testid="fbstory-text" rows="2"></textarea>
+            <label>Schedule time (IST)</label>
+            <input id="fbstory-at" data-testid="fbstory-at" type="datetime-local" />
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" data-testid="fbstory-schedule" onclick="publishFBStory('schedule', this)">Schedule FB Story</button>
+              <button class="btn secondary" data-testid="fbstory-now" onclick="publishFBStory('now', this)">Publish FB Story Now</button>
+            </div>
+            <div class="results" id="res-fbstory" data-testid="res-fbstory"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="assets/js/core.js"></script>
+</body>
+</html>

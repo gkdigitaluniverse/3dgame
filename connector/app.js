@@ -9,7 +9,19 @@ const sb = window.supabase.createClient(
 
 const FN = window.APP_CONFIG.SUPABASE_URL + "/functions/v1";
 
-const $ = (id) => document.getElementById(id);
+function _dummyEl() {
+  const noop = () => {};
+  return {
+    value: "", textContent: "", innerHTML: "", className: "", id: "",
+    style: {}, dataset: {}, disabled: false, checked: false, files: [],
+    classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+    setAttribute: noop, getAttribute: () => null, removeAttribute: noop,
+    appendChild: noop, removeChild: noop, addEventListener: noop,
+    insertAdjacentHTML: noop, focus: noop, click: noop, reset: noop,
+    querySelectorAll: () => [], querySelector: () => null,
+  };
+}
+const $ = (id) => document.getElementById(id) || _dummyEl();
 
 /* ---------------- banner + view routing ---------------- */
 function showOAuthBanner() {
@@ -63,10 +75,11 @@ async function initSession() {
   $("logoutBtn").classList.remove("hidden");
   $("userEmail").textContent = session.user.email || "";
 
-  await loadDashboard();
-  await loadVoiceAccounts(); // after login only: avoids the 406
-  await loadQueue();
-  await loadVoiceQueue();
+  if (document.getElementById("connectorsList")) await loadDashboard();
+  if (document.getElementById("voice-account")) await loadVoiceAccounts(); // after login only: avoids the 406
+  if (document.getElementById("queue-body")) await loadQueue();
+  if (document.getElementById("voice-queue-body")) await loadVoiceQueue();
+  if (document.getElementById("stat-queue")) await loadDashStats();
 }
 
 $("loginBtn").onclick = async () => {
@@ -1271,6 +1284,29 @@ window.retryVoiceQueue = async (id, btn) => {
   }
 };
 
+/* ---------------- dashboard ---------------- */
+async function loadDashStats() {
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+
+  try {
+    const { data: connectors } = await sb.from("connectors").select("id, slug");
+    const { data: accounts } = await sb.from("connected_accounts").select("status");
+    const { data: queue } = await sb.from("publish_queue").select("status");
+
+    const active = (accounts || []).filter((a) => a.status === "active").length;
+    const rows = queue || [];
+    const pending = rows.filter((r) => ["queued", "batch_pending", "sharing", "merging", "scheduling"].includes(r.status)).length;
+    const done = rows.filter((r) => ["scheduled", "partial"].includes(r.status)).length;
+
+    set("stat-connectors", (connectors || []).length);
+    set("stat-accounts", active);
+    set("stat-queue", pending);
+    set("stat-scheduled", done);
+  } catch (e) {
+    set("stat-connectors", "—");
+  }
+}
+
 /* ---------------- boot ---------------- */
 function applyFeatureFlags() {
   const features = window.APP_CONFIG.FEATURES || {};
@@ -1291,9 +1327,6 @@ function applyFeatureFlags() {
 }
 
 applyFeatureFlags();
-document.querySelectorAll("#mainNav .tab").forEach((b) => {
-  b.onclick = () => switchView(b.dataset.view);
-});
 document.querySelectorAll("#pubNav .subtab").forEach((b) => {
   b.onclick = () => switchPub(b.dataset.pub);
 });

@@ -2,26 +2,43 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GK Connector Bridge</title>
-  <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04050c" />
+  <title>Dashboard — GK Connector Bridge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css" />
 </head>
-<body>
-  <div class="app">
-    <header class="app-header">
-      <div class="brand"><span class="brand-mark"></span><span>GK Connector Bridge</span></div>
-      <div class="header-right">
-        <span id="userEmail" class="muted"></span>
-        <button id="logoutBtn" class="btn ghost hidden">Logout</button>
-      </div>
-    </header>
+<body data-page="dashboard">
+  <div class="bg-stage"></div>
+  <div class="bg-grid"></div>
+  <canvas id="gl" aria-hidden="true"></canvas>
 
-    <div id="banner" class="banner hidden"></div>
+  <header class="app-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">GK</span>
+      <span>Connector Bridge</span>
+    </a>
+    <nav class="tabs" id="mainNav" aria-label="Main">
+      <a class="tab" href="index.html" data-page="dashboard">Dashboard</a>
+      <a class="tab" href="connectors.html" data-page="connectors">Connectors</a>
+      <a class="tab" href="voice.html" data-page="voice">Voice Studio</a>
+      <a class="tab" href="hosting.html" data-page="video">Video Hosting</a>
+      <a class="tab" href="publish.html" data-page="publish">Publish Studio</a>
+      <a class="tab" href="queue.html" data-page="queue">Publish Queue</a>
+    </nav>
+    <div class="header-right">
+      <span id="userEmail" class="muted"></span>
+      <button id="logoutBtn" class="btn ghost sm hidden">Logout</button>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
+    </div>
+  </header>
 
-    <!-- ================= AUTH ================= -->
-    <section id="authSection" class="card auth-card">
+  <div id="banner" class="banner hidden"></div>
+
+  <main class="app">
+    <section id="authSection" class="card auth-card hidden">
       <h2>Sign in</h2>
       <p class="muted">Email + password. No verification step.</p>
       <label>Email</label>
@@ -29,501 +46,83 @@
       <label>Password</label>
       <input id="passwordInput" type="password" placeholder="min 6 characters" autocomplete="current-password" />
       <div class="row" style="margin-top:14px">
-        <button id="loginBtn" class="btn primary">Login</button>
+        <button id="loginBtn" class="btn">Login</button>
         <button id="signupBtn" class="btn secondary">Sign Up</button>
       </div>
       <p id="authMsg" class="status-msg"></p>
     </section>
 
-    <!-- ================= APP ================= -->
     <div id="appSection" class="hidden">
-      <nav class="tabs" id="mainNav">
-        <button class="tab active" data-view="connectors" data-testid="tab-connectors">Connectors &amp; Gateway</button>
-        <button class="tab" data-view="voice" data-testid="tab-voice">Voice Studio</button>
-        <button class="tab" data-view="video" data-testid="tab-video">Video Hosting</button>
-        <button class="tab" data-view="publish" data-testid="tab-publish">Publish Studio</button>
-        <button class="tab" data-view="queue" data-testid="tab-queue">Publish Queue</button>
-      </nav>
-
-      <!-- ---------- VIEW 1: CONNECTORS ---------- -->
-      <section id="view-connectors" class="view active">
-        <div class="card highlight">
-          <div class="card-head">
-            <div>
-              <h2>MCP Gateway</h2>
-              <p class="muted">Paste this into Composio &rarr; Add Custom MCP &rarr; Bearer Token.</p>
-            </div>
-          </div>
-          <label>MCP Server URL</label>
-          <div class="copy-row">
-            <input id="gatewayUrl" readonly />
-            <button class="btn secondary" onclick="copyField('gatewayUrl')">Copy</button>
-          </div>
-          <label>Authorization Header</label>
-          <div class="copy-row">
-            <input id="gatewayToken" readonly />
-            <button class="btn secondary" onclick="copyField('gatewayToken')">Copy</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Connectors</h2>
-              <p class="muted">Each card has its own status dot and Verify button.</p>
-            </div>
-            <button id="openCustomModalBtn" class="btn secondary">+ Custom Connector</button>
-          </div>
-          <div id="connectorsList"></div>
+      <section class="hero reveal">
+        <h1 class="headline">Your content engine,<br />running on its own.</h1>
+        <p class="subhead">
+          Drive in, video out. Scripts become voiceovers, parts become a merged short,
+          and every platform gets its post — one video per day, no duplicates.
+        </p>
+        <div class="row" style="justify-content:center;margin-top:22px">
+          <a class="btn" href="queue.html">Open Publish Queue</a>
+          <a class="btn secondary" href="connectors.html">Manage Connectors</a>
         </div>
       </section>
 
-      <!-- ---------- VIEW 2: VOICE ---------- -->
-      <section id="view-voice" class="view">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Voice Studio</h2>
-              <p class="muted">ElevenLabs eleven_v4 with Aarush. Audio tags like [serious] work.</p>
-            </div>
-          </div>
-
-          <div id="voice-chips" class="chip-row"></div>
-
-          <label>Script</label>
-          <textarea id="voice-script" data-testid="voice-script" rows="7"
-            placeholder="[serious] आज हम एक ज़रूरी बात करेंगे... [excited] चलिए शुरू करते हैं!"></textarea>
-
-          <div class="grid-2">
-            <div>
-              <label>Account</label>
-              <select id="voice-account" data-testid="voice-account"></select>
-            </div>
-            <div class="align-end">
-              <button id="btn-generate-voice" data-testid="voice-generate-btn" class="btn primary">Generate</button>
-            </div>
-          </div>
-
-          <p id="voice-status" class="status-msg"></p>
-
-          <div id="voice-result" class="hidden">
-            <audio id="voice-audio" data-testid="voice-audio" controls></audio>
-            <div class="row">
-              <a id="voice-download-btn" data-testid="voice-download-btn" class="btn primary" download="voiceover.mp3" href="#">Download MP3</a>
-              <button id="btn-copy-voice" class="btn secondary">Copy URL</button>
-            </div>
-            <label>Direct public MP3 URL</label>
-            <input id="voice-download-url" data-testid="voice-download-url" readonly />
-          </div>
+      <div class="stat-grid">
+        <div class="stat reveal">
+          <div class="k">Connectors</div>
+          <div class="v" id="stat-connectors">—</div>
+          <div class="s" id="stat-connectors-sub">connected tools</div>
         </div>
-
-        <!-- ===== Voice queue (Drive) ===== -->
-        <div class="card" id="voiceQueueCard">
-          <div class="card-head">
-            <div>
-              <h2>Voice Queue</h2>
-              <p class="muted">Drop a .json in gkhackter/voice-queue and it becomes an MP3 by itself.</p>
-            </div>
-            <button id="btn-scan-voice" data-testid="voice-scan-drive" class="btn ghost">Check Voice Queue Now</button>
-          </div>
-          <p id="voice-scan-status" data-testid="voice-scan-status" class="status-msg"></p>
-
-          <div class="table-wrap">
-            <table class="qtable" id="voice-queue-table" data-testid="voice-queue-table">
-              <thead>
-                <tr><th>Slug</th><th>Status</th><th>Account</th><th>Details</th><th></th></tr>
-              </thead>
-              <tbody id="voice-queue-body"></tbody>
-            </table>
-          </div>
-          <div class="row" style="margin-top:12px">
-            <button id="btn-refresh-voice" data-testid="voice-refresh" class="btn secondary">Refresh</button>
-          </div>
+        <div class="stat reveal">
+          <div class="k">Active accounts</div>
+          <div class="v" id="stat-accounts">—</div>
+          <div class="s">ready to publish</div>
         </div>
-      </section>
-
-      <!-- ---------- VIEW 3: VIDEO HOSTING ---------- -->
-      <section id="view-video" class="view">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Video Hosting</h2>
-              <p class="muted">Upload an MP4 to a public GitHub Release and get a permanent URL.</p>
-            </div>
-          </div>
-
-          <label>MP4 file</label>
-          <input type="file" id="video-file" data-testid="video-file" accept="video/mp4,video/quicktime" />
-
-          <div class="row" style="margin-top:12px">
-            <button id="btn-video-upload" data-testid="video-upload-btn" class="btn primary">Upload to GitHub Release</button>
-            <span id="video-upload-status" class="muted"></span>
-          </div>
-
-          <div class="progress-wrap">
-            <div class="progress-bar" id="video-progress-bar"></div>
-          </div>
-          <progress id="video-progress" data-testid="video-progress" max="100" value="0" class="sr-only"></progress>
-
-          <label>Public MP4 URL</label>
-          <div class="copy-row">
-            <input id="pub-video-url" data-testid="pub-video-url" placeholder="https://github.com/.../releases/download/.../video.mp4" />
-            <button class="btn secondary" onclick="copyField('pub-video-url')">Copy</button>
-          </div>
-          <button id="btn-send-to-publish" class="btn ghost" style="margin-top:12px">Send this URL to all Publish tabs</button>
+        <div class="stat reveal">
+          <div class="k">In queue</div>
+          <div class="v" id="stat-queue">—</div>
+          <div class="s">waiting to run</div>
         </div>
-
-        <!-- ===== Drive parts -> merge -> release ===== -->
-        <div class="card" id="drivePipeline">
-          <div class="card-head">
-            <div>
-              <h2>Drive Parts &rarr; Public &rarr; Merge &rarr; Release</h2>
-              <p class="muted">Paste ordered Drive parts. They get shared publicly, merged by GitHub Actions, and uploaded to a Release.</p>
-            </div>
-          </div>
-
-          <label>Ordered video parts (one per line)</label>
-          <textarea id="drive-parts" data-testid="drive-parts" rows="6"
-            placeholder="Paste Google Drive links or File IDs (one per line, in exact playback order: part01, part02, ...)"></textarea>
-          <div id="drive-parts-preview" data-testid="drive-parts-preview" class="preview-list"></div>
-
-          <div class="grid-2">
-            <div>
-              <label>Thumbnail Drive link / ID (optional)</label>
-              <input id="drive-thumb" data-testid="drive-thumb" placeholder="thumbnail.jpg" />
-            </div>
-            <div>
-              <label>Release tag</label>
-              <input id="drive-tag" data-testid="drive-tag" placeholder="day-05-subdomains-subfinder" />
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div>
-              <label>Output base filename (optional)</label>
-              <input id="drive-output" data-testid="drive-output" placeholder="defaults to the release tag" />
-            </div>
-            <div class="align-end" style="padding-bottom:6px">
-              <label class="chk">
-                <input type="checkbox" id="drive-variants" data-testid="drive-variants" checked />
-                Auto-generate IG/FB Reel (0.2s cover) &amp; 55s Story variants
-              </label>
-            </div>
-          </div>
-
-          <div class="row" style="margin-top:16px">
-            <button id="btn-make-public" data-testid="drive-make-public" class="btn secondary">Make Files Public on Drive</button>
-            <button id="btn-merge-upload" data-testid="drive-merge-upload" class="btn primary">Merge &amp; Upload to GitHub Release</button>
-          </div>
-
-          <p id="drive-status" class="status-msg"></p>
-          <div id="drive-results" class="results" data-testid="drive-results"></div>
-          <div id="drive-urls" class="url-grid hidden" data-testid="drive-urls"></div>
-          <button id="btn-send-urls" data-testid="send-urls-publish" class="btn ghost hidden" style="margin-top:12px">Send URLs to Publish Studio</button>
+        <div class="stat reveal">
+          <div class="k">Scheduled</div>
+          <div class="v" id="stat-scheduled">—</div>
+          <div class="s">live on platforms</div>
         </div>
-      </section>
-
-      <!-- ---------- VIEW 4: PUBLISH ---------- -->
-      <section id="view-publish" class="view">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Publish Studio</h2>
-              <p class="muted">One tab per platform. Each has its own buttons and result.</p>
-            </div>
-            <button id="btn-apply-all" class="btn secondary" data-testid="apply-video-all">Apply Video URL to All Tabs</button>
-          </div>
-
-          <nav class="subtabs" id="pubNav">
-            <button class="subtab active" data-pub="yt" data-testid="pub-tab-youtube">YouTube</button>
-            <button class="subtab" data-pub="igreel" data-testid="pub-tab-igreel">Instagram Reel</button>
-            <button class="subtab" data-pub="igstory" data-testid="pub-tab-igstory">Instagram Story</button>
-            <button class="subtab" data-pub="fbreel" data-testid="pub-tab-fbreel">Facebook Reel</button>
-            <button class="subtab" data-pub="fbstory" data-testid="pub-tab-fbstory">Facebook Story</button>
-          </nav>
-
-          <!-- YouTube -->
-          <div class="pub-panel active" id="pub-yt">
-            <label>Video MP4 URL</label>
-            <input id="yt-url" data-testid="yt-url" placeholder="https://.../video.mp4" />
-            <div class="label-row">
-              <label>Title</label>
-              <span id="yt-title-count" class="counter">0/100</span>
-            </div>
-            <input id="yt-title" data-testid="yt-title" maxlength="100" placeholder="Video title" />
-            <label>Description</label>
-            <textarea id="yt-desc" data-testid="yt-desc" rows="3"></textarea>
-            <div class="grid-2">
-              <div>
-                <label>Tags (comma separated)</label>
-                <input id="yt-tags" data-testid="yt-tags" placeholder="shorts, ai, hindi" />
-              </div>
-              <div>
-                <label>Category ID</label>
-                <input id="yt-category" data-testid="yt-category" value="28" />
-              </div>
-            </div>
-            <div class="grid-2">
-              <div>
-                <label>Privacy</label>
-                <select id="yt-privacy" data-testid="yt-privacy">
-                  <option value="public">public</option>
-                  <option value="unlisted">unlisted</option>
-                  <option value="private">private</option>
-                </select>
-              </div>
-              <div>
-                <label>Publish at (IST)</label>
-                <input id="yt-publish-at" data-testid="yt-publish-at" type="datetime-local" />
-              </div>
-            </div>
-            <label>Thumbnail URL (16:9 JPG/PNG)</label>
-            <input id="yt-thumb" data-testid="yt-thumb" />
-            <label>First comment</label>
-            <input id="yt-comment" data-testid="yt-comment" />
-            <p class="hint">made_for_kids: false &middot; contains_synthetic_media: true &middot; notify_subscribers: true &middot; scheduling forces private</p>
-            <div class="row" style="margin-top:12px">
-              <button class="btn primary" data-testid="yt-schedule" onclick="publishYouTube('schedule', this)">Schedule YouTube</button>
-              <button class="btn secondary" data-testid="yt-now" onclick="publishYouTube('now', this)">Publish YouTube Now</button>
-            </div>
-            <div class="results" id="res-yt" data-testid="res-youtube"></div>
-          </div>
-
-          <!-- Instagram Reel -->
-          <div class="pub-panel" id="pub-igreel">
-            <label>Reel video URL (9:16)</label>
-            <input id="igreel-url" data-testid="igreel-url" placeholder="https://.../reel.mp4" />
-            <label>Caption + hashtags</label>
-            <textarea id="igreel-caption" data-testid="igreel-caption" rows="3"></textarea>
-            <div class="grid-2">
-              <div>
-                <label>Share to feed</label>
-                <select id="igreel-feed" data-testid="igreel-feed">
-                  <option value="true">true</option>
-                  <option value="false">false</option>
-                </select>
-              </div>
-              <div>
-                <label>AI generated</label>
-                <select id="igreel-ai" data-testid="igreel-ai">
-                  <option value="true">true</option>
-                  <option value="false">false</option>
-                </select>
-              </div>
-            </div>
-            <div class="grid-2">
-              <div>
-                <label>Cover frame offset (ms)</label>
-                <input id="igreel-offset" data-testid="igreel-offset" value="0" />
-              </div>
-              <div>
-                <label>Schedule time (IST)</label>
-                <input id="igreel-at" data-testid="igreel-at" type="datetime-local" />
-              </div>
-            </div>
-            <div class="row" style="margin-top:12px">
-              <button class="btn primary" data-testid="igreel-schedule" onclick="publishIGReel('schedule', this)">Schedule IG Reel</button>
-              <button class="btn secondary" data-testid="igreel-now" onclick="publishIGReel('now', this)">Publish IG Reel Now</button>
-            </div>
-            <div class="results" id="res-igreel" data-testid="res-igreel"></div>
-          </div>
-
-          <!-- Instagram Story -->
-          <div class="pub-panel" id="pub-igstory">
-            <label>Story video URL <span class="warn-tag">max 60s</span></label>
-            <input id="igstory-url" data-testid="igstory-url" placeholder="https://.../story.mp4" />
-            <label>Short story text + hashtags</label>
-            <textarea id="igstory-text" data-testid="igstory-text" rows="2"></textarea>
-            <div class="grid-2">
-              <div>
-                <label>AI generated</label>
-                <select id="igstory-ai" data-testid="igstory-ai">
-                  <option value="true">true</option>
-                  <option value="false">false</option>
-                </select>
-              </div>
-              <div>
-                <label>Schedule time (IST)</label>
-                <input id="igstory-at" data-testid="igstory-at" type="datetime-local" />
-              </div>
-            </div>
-            <div class="row" style="margin-top:12px">
-              <button class="btn primary" data-testid="igstory-schedule" onclick="publishIGStory('schedule', this)">Schedule IG Story</button>
-              <button class="btn secondary" data-testid="igstory-now" onclick="publishIGStory('now', this)">Publish IG Story Now</button>
-            </div>
-            <div class="results" id="res-igstory" data-testid="res-igstory"></div>
-          </div>
-
-          <!-- Facebook Reel -->
-          <div class="pub-panel" id="pub-fbreel">
-            <label>Reel video URL</label>
-            <input id="fbreel-url" data-testid="fbreel-url" placeholder="https://.../reel.mp4" />
-            <label>Reel title</label>
-            <input id="fbreel-title" data-testid="fbreel-title" />
-            <label>Caption + hashtags</label>
-            <textarea id="fbreel-caption" data-testid="fbreel-caption" rows="3"></textarea>
-            <label>Schedule time (IST)</label>
-            <input id="fbreel-at" data-testid="fbreel-at" type="datetime-local" />
-            <div class="row" style="margin-top:12px">
-              <button class="btn primary" data-testid="fbreel-schedule" onclick="publishFBReel('schedule', this)">Schedule FB Reel</button>
-              <button class="btn secondary" data-testid="fbreel-now" onclick="publishFBReel('now', this)">Publish FB Reel Now</button>
-            </div>
-            <div class="results" id="res-fbreel" data-testid="res-fbreel"></div>
-          </div>
-
-          <!-- Facebook Story -->
-          <div class="pub-panel" id="pub-fbstory">
-            <label>Story video URL <span class="warn-tag">max 60s</span></label>
-            <input id="fbstory-url" data-testid="fbstory-url" placeholder="https://.../story.mp4" />
-            <label>Short story text</label>
-            <textarea id="fbstory-text" data-testid="fbstory-text" rows="2"></textarea>
-            <label>Schedule time (IST)</label>
-            <input id="fbstory-at" data-testid="fbstory-at" type="datetime-local" />
-            <div class="row" style="margin-top:12px">
-              <button class="btn primary" data-testid="fbstory-schedule" onclick="publishFBStory('schedule', this)">Schedule FB Story</button>
-              <button class="btn secondary" data-testid="fbstory-now" onclick="publishFBStory('now', this)">Publish FB Story Now</button>
-            </div>
-            <div class="results" id="res-fbstory" data-testid="res-fbstory"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ---------- VIEW 5: PUBLISH QUEUE ---------- -->
-      <section id="view-queue" class="view">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>New Queue Entry</h2>
-              <p class="muted">Save a row and the pipeline runs by itself: share &rarr; merge &rarr; schedule.</p>
-            </div>
-            <button id="btn-scan-drive" data-testid="queue-scan-drive" class="btn ghost">Check Drive Queue Now</button>
-          </div>
-          <p id="queue-scan-status" data-testid="queue-scan-status" class="status-msg"></p>
-
-          <div class="grid-2">
-            <div>
-              <label>Slug (release tag)</label>
-              <input id="queue-slug" data-testid="queue-slug" placeholder="day-05-subdomains-subfinder" />
-            </div>
-            <div>
-              <label>Schedule time (IST)</label>
-              <input id="queue-schedule" data-testid="queue-schedule" type="datetime-local" />
-            </div>
-          </div>
-
-          <label>Ordered Drive part links / IDs (one per line)</label>
-          <textarea id="queue-parts" data-testid="queue-parts" rows="5"
-            placeholder="Paste Google Drive links or File IDs (one per line, in exact playback order)"></textarea>
-          <div id="queue-parts-preview" data-testid="queue-parts-preview" class="preview-list"></div>
-
-          <div class="grid-2">
-            <div>
-              <label>Thumbnail Drive link / ID (optional)</label>
-              <input id="queue-thumb" data-testid="queue-thumb" />
-            </div>
-            <div class="align-end" style="padding-bottom:6px">
-              <label class="chk">
-                <input type="checkbox" id="queue-variants" data-testid="queue-variants" checked />
-                Auto-generate variants
-              </label>
-            </div>
-          </div>
-
-          <label>YouTube title</label>
-          <input id="queue-yt-title" data-testid="queue-yt-title" maxlength="100" />
-          <label>YouTube description</label>
-          <textarea id="queue-yt-desc" data-testid="queue-yt-desc" rows="2"></textarea>
-          <div class="grid-2">
-            <div>
-              <label>Tags (comma separated)</label>
-              <input id="queue-tags" data-testid="queue-tags" placeholder="shorts, ai, hindi" />
-            </div>
-            <div>
-              <label>Category ID</label>
-              <input id="queue-category" data-testid="queue-category" value="28" />
-            </div>
-          </div>
-          <label>Social caption (Instagram / Facebook)</label>
-          <textarea id="queue-caption" data-testid="queue-caption" rows="2"></textarea>
-
-          <div class="row" style="margin-top:16px">
-            <button id="btn-save-queue" data-testid="queue-save" class="btn primary">Save Entry</button>
-          </div>
-          <p id="queue-form-status" class="status-msg"></p>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Queue</h2>
-              <p class="muted">Auto-refreshes while jobs are running.</p>
-            </div>
-            <button id="btn-refresh-queue" data-testid="queue-refresh" class="btn secondary">Refresh</button>
-          </div>
-          <div class="table-wrap">
-            <table class="qtable" id="queue-table" data-testid="queue-table">
-              <thead>
-                <tr><th>Day</th><th>Slug</th><th>Status</th><th>Schedule (IST)</th><th>YouTube</th><th>Details</th><th></th></tr>
-              </thead>
-              <tbody id="queue-body"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <!-- ================= CUSTOM CONNECTOR MODAL ================= -->
-  <div id="customModal" class="modal hidden">
-    <div class="modal-content card">
-      <div class="card-head">
-        <h2>Add Custom Connector</h2>
-        <button id="closeCustomModalBtn" class="btn ghost">Close</button>
       </div>
-      <label>Display Name</label>
-      <input id="cName" placeholder="e.g. Notion MCP" />
-      <label>MCP Server URL</label>
-      <input id="cUrl" placeholder="https://api.example.com/v1/mcp" />
-      <label>Authentication Method</label>
-      <select id="cAuthType">
-        <option value="mcp_oauth_2_1">Modern MCP OAuth 2.1 (Discovery + PKCE)</option>
-        <option value="oauth2">Standard OAuth 2.0</option>
-        <option value="bearer_token">Bearer Token / API Key</option>
-        <option value="custom_header">Custom HTTP Header</option>
-        <option value="no_auth">No Authentication</option>
-      </select>
 
-      <details class="advanced">
-        <summary>Advanced settings</summary>
-        <label>Slug</label>
-        <input id="cSlug" placeholder="auto from display name" />
-        <div id="oauthExtraFields">
-          <label>OAuth Metadata URL</label>
-          <input id="cMetaUrl" />
-          <label>OAuth Authorize URL</label>
-          <input id="cAuthUrl" />
-          <label>OAuth Token URL</label>
-          <input id="cTokenUrl" />
-          <label>OAuth Client ID</label>
-          <input id="cClientId" />
-          <label>OAuth Client Secret</label>
-          <input id="cClientSecret" type="password" />
-          <label>OAuth Scopes</label>
-          <input id="cScopes" />
-        </div>
-        <div id="headerExtraFields" class="hidden">
-          <label>Custom Header Name</label>
-          <input id="cHeaderName" />
-        </div>
-      </details>
+      <h2 class="headline" style="font-size:22px;margin:34px 0 16px">Jump in</h2>
 
-      <div class="row" style="margin-top:14px">
-        <button id="saveConnectorBtn" class="btn primary">Save Connector</button>
+      <div class="nav-cards">
+        <a class="nav-card reveal" href="connectors.html">
+          <div class="ico">🔌</div>
+          <h3>Connectors &amp; Gateway</h3>
+          <p>Composio, ElevenLabs, GitHub and YouTube. One gateway URL for every tool.</p>
+        </a>
+        <a class="nav-card reveal" href="voice.html">
+          <div class="ico">🎙️</div>
+          <h3>Voice Studio</h3>
+          <p>Turn a script into an Aarush voiceover, with account failover built in.</p>
+        </a>
+        <a class="nav-card reveal" href="hosting.html">
+          <div class="ico">📦</div>
+          <h3>Video Hosting</h3>
+          <p>Upload big files straight to GitHub Releases and get public links back.</p>
+        </a>
+        <a class="nav-card reveal" href="publish.html">
+          <div class="ico">🚀</div>
+          <h3>Publish Studio</h3>
+          <p>YouTube, Instagram and Facebook in one pass, with scheduling per platform.</p>
+        </a>
+        <a class="nav-card reveal" href="queue.html">
+          <div class="ico">📅</div>
+          <h3>Publish Queue</h3>
+          <p>Drive folder in, scheduled video out. One video per day, enforced.</p>
+        </a>
       </div>
-      <p id="modalMsg" class="status-msg"></p>
     </div>
-  </div>
+  </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="assets/js/core.js"></script>
 </body>
 </html>
