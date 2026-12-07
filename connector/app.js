@@ -994,11 +994,23 @@ $("btn-save-queue").onclick = async () => {
     });
 
     if (error) {
-      if (error.code === "23505" && String(error.message).includes("one_per_day")) {
+      const msg = String(error.message || "");
+
+      if (error.code === "23505" && msg.includes("one_per_day")) {
         const day = (slug.match(/day-[0-9]+/i) || [slug])[0];
-        throw new Error("A video for " + day + " already exists in the queue. Only one video per day is allowed — remove the existing one first.");
+        throw new Error(
+          day + " ka ek video pehle se queue mein hai. Ek din mein sirf ek video allowed hai — " +
+          "pehle purana entry Remove karein, phir naya save karein."
+        );
       }
-      throw new Error(error.message);
+
+      if (error.code === "23505" && msg.includes("slug_active")) {
+        throw new Error(
+          "Is slug ka ek active entry pehle se hai. Purana entry Remove karein ya doosra slug use karein."
+        );
+      }
+
+      throw new Error(msg);
     }
 
     status.textContent = "Saved — the pipeline has started.";
