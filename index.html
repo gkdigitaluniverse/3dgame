@@ -3672,7 +3672,7 @@ const Game = (() => {
   /* ============================================================
      CAMERA
      ============================================================ */
-  let camMode = 0;
+  let camMode = 0, camRoll = 0;
   function updateCamera(dt) {
     const fwdX = Math.sin(P.yaw), fwdZ = Math.cos(P.yaw);
     const spd = Math.abs(P.vF);
@@ -3704,8 +3704,22 @@ const Game = (() => {
       camera.position.z += (Math.random() - .5) * s;
     }
 
+    /* subtle road vibration — grows with speed, never with crashes (that is P.shake) */
+    const rumble = ratio * ratio * (camMode === 1 ? 0.022 : 0.012);
+    if (rumble > 0.001) {
+      camera.position.y += (Math.random() - .5) * rumble;
+      camera.position.x += (Math.random() - .5) * rumble * 0.5;
+    }
+
     tmpV.set(P.pos.x + fwdX * ahead, 1.02, P.pos.z + fwdZ * ahead);
     camera.lookAt(tmpV);
+
+    /* corner bank — the chase cam leans into the turn with the car, which
+       sells weight and speed the way a flat horizon never does */
+    const bankK = camMode === 1 ? 0.085 : 0.055;
+    const bankT = clamp(P.steer * ratio * bankK + P.roll * 0.35, -0.10, 0.10);
+    camRoll = damp(camRoll, bankT, 6, dt);
+    camera.rotateZ(camRoll);
 
     camera.fov = damp(camera.fov, fovT, 4, dt);
     camera.updateProjectionMatrix();
