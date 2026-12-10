@@ -254,6 +254,7 @@ const Game = (() => {
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.coinsRun = 0; P.topSpeed = 0; P.drifts = 0; P.crashCd = 0;
     P.racers = 1 + (rivalPool ? rivalPool.count : 0);
+    resetSkidTrail();
 
     carGroup.position.copy(P.pos);
     carGroup.rotation.set(0, P.yaw, 0);
@@ -478,20 +479,51 @@ const Game = (() => {
     const g = new THREE.PlaneGeometry(0.34, 0.9);
     g.rotateX(-Math.PI / 2);
     const m = new THREE.MeshBasicMaterial({ color: 0x0b0d10, transparent: true, opacity: 0.32, depthWrite: false });
-    skidInst = new THREE.InstancedMesh(g, m, 260);
+    skidInst = new THREE.InstancedMesh(g, m, SKID_POOL);
     skidInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     skidInst.frustumCulled = false;
     scene.add(skidInst);
-    for (let i = 0; i < 260; i++) skidInst.setMatrixAt(i, TRS(0, -60, 0, 0, 0, 0, 0.001, 0.001, 0.001));
+    for (let i = 0; i < SKID_POOL; i++) skidInst.setMatrixAt(i, TRS(0, -60, 0, 0, 0, 0, 0.001, 0.001, 0.001));
     skidInst.instanceMatrix.needsUpdate = true;
     skidIdx = 0;
+    resetSkidTrail();
   }
 
-  function addSkid(x, z, yaw) {
+  function addSkid(x, z, yaw, len = 0.9) {
     if (!skidInst) return;
-    skidInst.setMatrixAt(skidIdx, TRS(x, 0.06, z, 0, yaw, 0));
-    skidIdx = (skidIdx + 1) % 260;
+    skidInst.setMatrixAt(skidIdx, TRS(x, 0.06, z, 0, yaw, 0, 1, 1, clamp(len / 0.9, 0.6, 2.4)));
+    skidIdx = (skidIdx + 1) % SKID_POOL;
     skidInst.instanceMatrix.needsUpdate = true;
+  }
+
+  /* rear tyre marks: one strip per wheel, spaced by distance so mark density
+     does not change with frame rate */
+  const SKID_POOL = 460;
+  const SKID_STEP = 0.34;
+  let skidLx = 0, skidLz = 0, skidRx = 0, skidRz = 0, skidOn = false;
+
+  function resetSkidTrail() { skidOn = false; }
+
+  function laySkidPair(lx, lz, rx, rz) {
+    if (!skidOn) {
+      skidLx = lx; skidLz = lz; skidRx = rx; skidRz = rz; skidOn = true;
+      return;
+    }
+    const dx = lx - skidLx, dz = lz - skidLz;
+    const d = Math.hypot(dx, dz);
+    if (d < SKID_STEP) return;
+    const yaw = Math.atan2(dx, dz);            /* follow the slide, not the body */
+    const len = Math.min(d * 1.15, 1.6);
+    addSkid((lx + skidLx) / 2, (lz + skidLz) / 2, yaw, len);
+    addSkid((rx + skidRx) / 2, (rz + skidRz) / 2, yaw, len);
+    skidLx = lx; skidLz = lz; skidRx = rx; skidRz = rz;
+  }
+
+  /* rear tyre contact patch in world space (side: -1 left, +1 right) */
+  function rearPatch(side, fwdX, fwdZ, rgtX, rgtZ) {
+    const s = playerSpec.shape;
+    const lx = side * (s.wid * 0.5 + 0.055), lz = -s.len * 0.295;
+    return [P.pos.x + rgtX * lx + fwdX * lz, P.pos.z + rgtZ * lx + fwdZ * lz];
   }
 
   /* ---------- particles ---------- */
@@ -506,7 +538,7 @@ const Game = (() => {
     }, { clamp: true }));
   })();
 
-  function spawnSmoke(x, z, color = 0xdddddd, size = 1.6, life = 0.8, vy = 0.9) {
+  function spawnSmoke(x, z, color = 0xdddddd, size = 1.6, life = 0.8, vy = 0.9, vx = 0, vz = 0) {
     if (particles.length > 70) return;
     const m = new THREE.SpriteMaterial({
       map: smokeTex(), color, transparent: true, opacity: 0.55,
@@ -516,10 +548,13 @@ const Game = (() => {
     sp.position.set(x, 0.5, z);
     sp.scale.set(size, size, 1);
     scene.add(sp);
-    particles.push({ sprite: sp, life, max: life, vy, size });
+    particles.push({ sprite: sp, life, max: life, vy, size, vx, vz });
   }
 
   function updateParticles(dt) {
+    /* puffs carry the momentum they were born with, then drag out — so drift
+       smoke trails behind the car instead of hovering over it */
+    const drag = Math.pow(0.06, dt);
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life -= dt;
@@ -528,6 +563,10 @@ const Game = (() => {
         particles.splice(i, 1); continue;
       }
       const t = 1 - p.life / p.max;
+      p.vx *= drag; p.vz *= drag;
+      p.vy = damp(p.vy, 0.3, 1.1, dt);
+      p.sprite.position.x += p.vx * dt;
+      p.sprite.position.z += p.vz * dt;
       p.sprite.position.y += p.vy * dt;
       p.sprite.material.opacity = 0.55 * (1 - t);
       const s = p.size * (1 + t * 1.8);
@@ -727,18 +766,32 @@ const Game = (() => {
     }
 
     /* smoke + skids */
+    const rp = rearPatch(-1, fwdX, fwdZ, rgtX, rgtZ);
+    const rp2 = rearPatch(1, fwdX, fwdZ, rgtX, rgtZ);
     if (P.slip > 0.45 && spd > 6) {
       P.drifts += dt;
-      if (Math.random() < 0.7) {
-        const sgn = Math.sign(vS) || 1;
-        spawnSmoke(P.pos.x - rgtX * sgn * 0.9, P.pos.z - rgtZ * sgn * 0.9, 0xe8e8e8, 1.3, 0.7, 0.7);
+      const sgn = Math.sign(vS) || 1;
+      const carry = 0.45;                       /* share of the car's momentum */
+      const out = 1.1 + clamp(P.slip, 0, 2) * 1.4;   /* fan-out from the loaded tyre */
+      const hot = sgn > 0 ? rp : rp2;           /* outside/loaded wheel smokes most */
+      const cold = sgn > 0 ? rp2 : rp;
+      if (Math.random() < 0.85) {
+        spawnSmoke(hot[0], hot[1], 0xf2f2f2, 1.35, 0.75, 0.7,
+          P.vel.x * carry + rgtX * sgn * out, P.vel.z * carry + rgtZ * sgn * out);
       }
-      if (Math.random() < 0.5) addSkid(P.pos.x - fwdX * 1.3, P.pos.z - fwdZ * 1.3, P.yaw);
+      if (Math.random() < 0.45) {
+        spawnSmoke(cold[0], cold[1], 0xd8dbe0, 1.0, 0.6, 0.6,
+          P.vel.x * carry - rgtX * sgn * out * 0.5, P.vel.z * carry - rgtZ * sgn * out * 0.5);
+      }
+      laySkidPair(rp[0], rp[1], rp2[0], rp2[1]);
+    } else {
+      resetSkidTrail();
     }
     if (P.offroad && spd > 8 && Math.random() < 0.55) {
       const gtx = env ? env.theme.groundTex : 'asphalt';
       const c = gtx === 'dirt' ? 0xd9a86a : (gtx === 'sand' ? 0xe4cf9a : 0x9aa4ad);
-      spawnSmoke(P.pos.x - fwdX * 1.5, P.pos.z - fwdZ * 1.5, c, 1.7, 0.9, 1.1);
+      spawnSmoke(P.pos.x - fwdX * 1.5, P.pos.z - fwdZ * 1.5, c, 1.7, 0.9, 1.1,
+        P.vel.x * 0.28, P.vel.z * 0.28);
     }
 
     /* engine audio */
