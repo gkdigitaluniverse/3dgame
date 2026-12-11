@@ -2573,6 +2573,50 @@ const RIM_TEX = (() => {
   };
 })();
 
+/* ---------- contact shadow ----------
+   A soft AO blob that sits on the tarmac under the car. The sun shadow
+   map is soft and only covers a window around the player, so the blob is
+   what actually pins the car to the road — it also still works with
+   shadows switched off at the lowest quality. */
+const CONTACT_TEX = (() => {
+  let t = null;
+  return () => {
+    if (t) return t;
+    t = makeTex(128, 128, (x, w, h) => {
+      x.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2;
+      const g = x.createRadialGradient(cx, cy, 3, cx, cy, w * 0.5);
+      g.addColorStop(0, 'rgba(0,0,0,0.92)');
+      g.addColorStop(0.46, 'rgba(0,0,0,0.52)');
+      g.addColorStop(0.74, 'rgba(0,0,0,0.18)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g;
+      x.fillRect(0, 0, w, h);
+    }, { clamp: true, linear: true });
+    return t;
+  };
+})();
+
+function buildContactShadow(spec, opacity = 0.62) {
+  const sh = spec.shape;
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    map: CONTACT_TEX(), color: 0x000000, transparent: true, opacity,
+    depthWrite: false, toneMapped: false
+  });
+  mat.polygonOffset = true;
+  mat.polygonOffsetFactor = -2;
+  mat.polygonOffsetUnits = -2;
+  const m = new THREE.Mesh(geo, mat);
+  m.scale.set(sh.wid * 1.30, 1, sh.len * 1.14);
+  m.position.y = 0.02;
+  m.renderOrder = 2;
+  m.frustumCulled = false;
+  m.userData.baseOpacity = opacity;
+  return m;
+}
+
 /* ---------- helpers ---------- */
 function extrudeShape(pts, depth, bevel = 0.045) {
   const sh = new THREE.Shape();
@@ -2892,7 +2936,7 @@ const Game = (() => {
   let renderer, scene, camera, clock;
   let track = null, trackDef = null, world = null, env = null;
   let player = null, playerSpec = null, perf = null;
-  let carGroup = null;
+  let carGroup = null, carShadow = null;
 
   let trafficPool = null, rivalPool = null;
   let coins = [], coinInst = null;
@@ -3023,6 +3067,7 @@ const Game = (() => {
     if (showCar) { showGroup.remove(showCar); disposeObj(showCar); }
     showCar = buildCar(spec, { headlights: false });
     showCar.position.y = 0;
+    showCar.add(buildContactShadow(spec, 0.55));
     showGroup.add(showCar);
     showT = 0; showSpin = 0;
     showCam.position.set(0, 2.35, 9.6);
@@ -3059,6 +3104,7 @@ const Game = (() => {
     if (world) { scene.remove(world.group); world.dispose(); world = null; }
     env = null;
     if (carGroup) { scene.remove(carGroup); carGroup = null; }
+    if (carShadow) { scene.remove(carShadow); carShadow = null; }
     for (const k of ['trafficPool', 'rivalPool', 'coinInst', 'skidInst']) {
       const o = { trafficPool, rivalPool, coinInst, skidInst }[k];
       if (o) { scene.remove(o.mesh || o); }
@@ -3100,6 +3146,11 @@ const Game = (() => {
     carGroup = buildCar(playerSpec, { headlights: !!env.theme.night });
     carGroup.rotation.order = 'YXZ';
     scene.add(carGroup);
+
+    /* soft contact shadow under the car — keeps it planted on the road
+       even when the sun shadow map is soft or switched off */
+    carShadow = buildContactShadow(playerSpec);
+    scene.add(carShadow);
 
     /* boost flames */
     boostFlames.length = 0;
@@ -3145,6 +3196,10 @@ const Game = (() => {
 
     carGroup.position.copy(P.pos);
     carGroup.rotation.set(0, P.yaw, 0);
+    if (carShadow) {
+      carShadow.position.set(P.pos.x, 0.02, P.pos.z);
+      carShadow.rotation.y = P.yaw;
+    }
 
     /* camera snap */
     const f = { x: Math.sin(P.yaw), z: Math.cos(P.yaw) };
@@ -3630,6 +3685,18 @@ const Game = (() => {
 
     carGroup.position.set(P.pos.x, 0, P.pos.z);
     carGroup.rotation.set(P.pitch, P.yaw, P.roll);
+
+    /* contact shadow: flat on the road, yawed with the car, breathing
+       with body pitch and thinning as the body rolls onto one side */
+    if (carShadow) {
+      const shp = playerSpec.shape;
+      carShadow.position.set(P.pos.x, 0.02, P.pos.z);
+      carShadow.rotation.y = P.yaw;
+      const lift = Math.abs(P.pitch) * 0.6;
+      carShadow.scale.x = shp.wid * (1.30 + lift * 0.30);
+      carShadow.scale.z = shp.len * (1.14 + lift * 0.22);
+      carShadow.material.opacity = carShadow.userData.baseOpacity - Math.min(0.18, Math.abs(P.roll) * 1.2);
+    }
 
     /* wheel spin */
     const spin = (vF / playerSpec.shape.wheelR) * dt;

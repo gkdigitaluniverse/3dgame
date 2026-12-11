@@ -5,7 +5,7 @@ const Game = (() => {
   let renderer, scene, camera, clock;
   let track = null, trackDef = null, world = null, env = null;
   let player = null, playerSpec = null, perf = null;
-  let carGroup = null;
+  let carGroup = null, carShadow = null;
 
   let trafficPool = null, rivalPool = null;
   let coins = [], coinInst = null;
@@ -136,6 +136,7 @@ const Game = (() => {
     if (showCar) { showGroup.remove(showCar); disposeObj(showCar); }
     showCar = buildCar(spec, { headlights: false });
     showCar.position.y = 0;
+    showCar.add(buildContactShadow(spec, 0.55));
     showGroup.add(showCar);
     showT = 0; showSpin = 0;
     showCam.position.set(0, 2.35, 9.6);
@@ -172,6 +173,7 @@ const Game = (() => {
     if (world) { scene.remove(world.group); world.dispose(); world = null; }
     env = null;
     if (carGroup) { scene.remove(carGroup); carGroup = null; }
+    if (carShadow) { scene.remove(carShadow); carShadow = null; }
     for (const k of ['trafficPool', 'rivalPool', 'coinInst', 'skidInst']) {
       const o = { trafficPool, rivalPool, coinInst, skidInst }[k];
       if (o) { scene.remove(o.mesh || o); }
@@ -213,6 +215,11 @@ const Game = (() => {
     carGroup = buildCar(playerSpec, { headlights: !!env.theme.night });
     carGroup.rotation.order = 'YXZ';
     scene.add(carGroup);
+
+    /* soft contact shadow under the car — keeps it planted on the road
+       even when the sun shadow map is soft or switched off */
+    carShadow = buildContactShadow(playerSpec);
+    scene.add(carShadow);
 
     /* boost flames */
     boostFlames.length = 0;
@@ -258,6 +265,10 @@ const Game = (() => {
 
     carGroup.position.copy(P.pos);
     carGroup.rotation.set(0, P.yaw, 0);
+    if (carShadow) {
+      carShadow.position.set(P.pos.x, 0.02, P.pos.z);
+      carShadow.rotation.y = P.yaw;
+    }
 
     /* camera snap */
     const f = { x: Math.sin(P.yaw), z: Math.cos(P.yaw) };
@@ -743,6 +754,18 @@ const Game = (() => {
 
     carGroup.position.set(P.pos.x, 0, P.pos.z);
     carGroup.rotation.set(P.pitch, P.yaw, P.roll);
+
+    /* contact shadow: flat on the road, yawed with the car, breathing
+       with body pitch and thinning as the body rolls onto one side */
+    if (carShadow) {
+      const shp = playerSpec.shape;
+      carShadow.position.set(P.pos.x, 0.02, P.pos.z);
+      carShadow.rotation.y = P.yaw;
+      const lift = Math.abs(P.pitch) * 0.6;
+      carShadow.scale.x = shp.wid * (1.30 + lift * 0.30);
+      carShadow.scale.z = shp.len * (1.14 + lift * 0.22);
+      carShadow.material.opacity = carShadow.userData.baseOpacity - Math.min(0.18, Math.abs(P.roll) * 1.2);
+    }
 
     /* wheel spin */
     const spin = (vF / playerSpec.shape.wheelR) * dt;

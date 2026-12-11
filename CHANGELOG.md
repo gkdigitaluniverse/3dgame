@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-11 (update 2) — contact shadow: car ab road par tika hua lagta hai
+- Car ke neeche ek soft AO blob (radial-gradient plane) — sun shadow map soft hone par, shadow window ke bahar, aur lowest quality (shadows off) par bhi car ground se juda dikhta hai
+- Blob flat road par rehta hai (car body ke pitch/roll ke saath tilt nahi hota), sirf yaw follow karta hai; body pitch par thoda stretch, roll par halka patla — squat/dive ka feel padhta hai
+- `polygonOffset` + `renderOrder` se road/kerb par z-fight nahi; `depthWrite` off, `frustumCulled` off
+- Showroom/garage preview mein bhi wahi blob (halka, 0.55 opacity)
+- `source/src/cars.js` (naya `CONTACT_TEX` + `buildContactShadow`), `source/src/game.js` (create/update/clear + showroom); build clean, headless test: menu load, 566 physics steps + 9 rendered frames, top speed 86 km/h, 0 console/page errors
+
 ## 2026-12-11 — tyre contact FX: momentum smoke + per-wheel skid marks
 - Drift smoke ab car ki momentum inherit karta hai (velocity ka ~45% + tyre se bahar fan-out) aur drag ke saath dheere hota hai — puff car ke upar hangne ke bajaye peeche trail karta hai
 - Smoke ab dono rear tyres ke contact patch se aata hai; loaded (outside) wheel zyada, andar wala halka

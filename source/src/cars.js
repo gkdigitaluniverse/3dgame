@@ -102,6 +102,50 @@ const RIM_TEX = (() => {
   };
 })();
 
+/* ---------- contact shadow ----------
+   A soft AO blob that sits on the tarmac under the car. The sun shadow
+   map is soft and only covers a window around the player, so the blob is
+   what actually pins the car to the road — it also still works with
+   shadows switched off at the lowest quality. */
+const CONTACT_TEX = (() => {
+  let t = null;
+  return () => {
+    if (t) return t;
+    t = makeTex(128, 128, (x, w, h) => {
+      x.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2;
+      const g = x.createRadialGradient(cx, cy, 3, cx, cy, w * 0.5);
+      g.addColorStop(0, 'rgba(0,0,0,0.92)');
+      g.addColorStop(0.46, 'rgba(0,0,0,0.52)');
+      g.addColorStop(0.74, 'rgba(0,0,0,0.18)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g;
+      x.fillRect(0, 0, w, h);
+    }, { clamp: true, linear: true });
+    return t;
+  };
+})();
+
+function buildContactShadow(spec, opacity = 0.62) {
+  const sh = spec.shape;
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    map: CONTACT_TEX(), color: 0x000000, transparent: true, opacity,
+    depthWrite: false, toneMapped: false
+  });
+  mat.polygonOffset = true;
+  mat.polygonOffsetFactor = -2;
+  mat.polygonOffsetUnits = -2;
+  const m = new THREE.Mesh(geo, mat);
+  m.scale.set(sh.wid * 1.30, 1, sh.len * 1.14);
+  m.position.y = 0.02;
+  m.renderOrder = 2;
+  m.frustumCulled = false;
+  m.userData.baseOpacity = opacity;
+  return m;
+}
+
 /* ---------- helpers ---------- */
 function extrudeShape(pts, depth, bevel = 0.045) {
   const sh = new THREE.Shape();
