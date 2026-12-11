@@ -2530,12 +2530,30 @@ function carPerf(spec) {
 }
 
 
+/* ---------- paint ----------
+   Body panels are automotive paint, not a single glossy surface: a
+   coloured metallic base (soft, slightly rough sheen) under a thin clear
+   coat. r149's physical material also samples the environment map for the
+   clear coat, so the coat adds the sharp highlight streak real paint
+   picks up from the sky/sun, while the base keeps the colour reading
+   deep instead of washing out to a flat mirror. */
+function carPaint(color, coatRough) {
+  return new THREE.MeshPhysicalMaterial({
+    color: color,
+    metalness: 0.52,
+    roughness: 0.34,
+    clearcoat: 1.0,
+    clearcoatRoughness: coatRough === undefined ? 0.055 : coatRough,
+    envMapIntensity: 1.05
+  });
+}
+
 /* ---------- materials ---------- */
 const CarMat = {};
 function carMats(spec) {
   if (CarMat[spec.id]) return CarMat[spec.id];
   const m = {
-    body: new THREE.MeshStandardMaterial({ color: spec.body, metalness: 0.34, roughness: 0.22, envMapIntensity: 0.95 }),
+    body: carPaint(spec.body),
     dark: new THREE.MeshStandardMaterial({ color: 0x14181d, metalness: 0.30, roughness: 0.55 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a1017, metalness: 0.62, roughness: 0.16, envMapIntensity: 0.60, side: THREE.DoubleSide }),
     accent: new THREE.MeshStandardMaterial({ color: spec.accent, metalness: 0.45, roughness: 0.35, envMapIntensity: 1.2 }),
@@ -2783,14 +2801,14 @@ function buildCar(spec, opts = {}) {
   /* ---- widebody wheel arches ---- */
   const axles = [L * 0.305, -L * 0.295];
   const trackW = hwid + 0.055;
+  /* one arch material per car (four arches share it) — same paint as the
+     panels, a touch smoother so the lip catches the highlight */
+  const archMat = carPaint(spec.body, 0.035);
+  archMat.side = THREE.DoubleSide;
   for (const z of axles) {
     for (const s of [1, -1]) {
       const g = new THREE.RingGeometry(wheelR * 1.00, wheelR * 1.30, 20, 1, 0, Math.PI);
       g.rotateY(Math.PI / 2);
-      const archMat = new THREE.MeshStandardMaterial({
-        color: spec.body, metalness: 0.34, roughness: 0.22,
-        envMapIntensity: 0.95, side: THREE.DoubleSide
-      });
       const arch = new THREE.Mesh(g, archMat);
       arch.position.set(s * (hwid + 0.035), wheelR, z);
       grp.add(arch);
