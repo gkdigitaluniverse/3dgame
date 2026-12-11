@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04050c" />
+  <title>Analytics — GK Connector Bridge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body data-page="analytics">
+  <div class="bg-stage"></div>
+  <div class="bg-grid"></div>
+  <canvas id="gl" aria-hidden="true"></canvas>
+
+  <header class="app-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">GK</span>
+      <span>Connector Bridge</span>
+    </a>
+    <nav class="tabs" id="mainNav" aria-label="Main">
+      <a class="tab" href="index.html" data-page="dashboard">Dashboard</a>
+      <a class="tab" href="connectors.html" data-page="connectors">Connectors</a>
+      <a class="tab" href="voice.html" data-page="voice">Voice Studio</a>
+      <a class="tab" href="hosting.html" data-page="video">Video Hosting</a>
+      <a class="tab" href="publish.html" data-page="publish">Publish Studio</a>
+      <a class="tab" href="queue.html" data-page="queue">Publish Queue</a>
+      <a class="tab" href="analytics.html" data-page="analytics">Analytics</a>
+    </nav>
+    <div class="header-right">
+      <span id="userEmail" class="muted"></span>
+      <button id="logoutBtn" class="btn ghost sm hidden">Logout</button>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <main class="app">
+    <section id="authSection" class="card auth-card hidden">
+      <h2>Sign in</h2>
+      <p class="muted">Email + password. No verification step.</p>
+      <label>Email</label>
+      <input id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" />
+      <label>Password</label>
+      <input id="passwordInput" type="password" placeholder="min 6 characters" autocomplete="current-password" />
+      <div class="row" style="margin-top:14px">
+        <button id="loginBtn" class="btn">Login</button>
+        <button id="signupBtn" class="btn secondary">Sign Up</button>
+      </div>
+      <p id="authMsg" class="status-msg"></p>
+    </section>
+
+    <div id="appSection" class="hidden">
+      <section class="hero reveal" style="padding-bottom:14px">
+        <h1 class="headline">Weekly Analytics</h1>
+        <p class="subhead">
+          YouTube, Instagram and Facebook — one report every Sunday at 9:00 AM IST,
+          saved to Drive and shown here.
+        </p>
+      </section>
+
+      <div class="card reveal">
+        <div class="card-head">
+          <div>
+            <h2>Report</h2>
+            <p id="weekStatus" class="muted">Loading…</p>
+          </div>
+          <div class="row">
+            <select id="weekPicker" style="min-width:190px"></select>
+            <a id="driveLink" class="btn secondary hidden" href="#" target="_blank" rel="noopener">Open in Drive</a>
+          </div>
+        </div>
+        <p id="authNote" class="status-msg hidden">Sign in to view analytics.</p>
+      </div>
+
+      <div id="reportBody" class="hidden">
+        <div class="stat-grid" id="statRow"></div>
+
+        <div class="card reveal">
+          <div class="card-head"><h2>YouTube</h2></div>
+          <div class="stat-grid" id="ytTotals"></div>
+
+          <h3>Traffic sources</h3>
+          <div id="ytTraffic"></div>
+
+          <h3>Per video</h3>
+          <div id="ytVideos"></div>
+
+          <h3>Top comments</h3>
+          <div id="ytComments"></div>
+        </div>
+
+        <div class="card reveal">
+          <div class="card-head"><h2>Instagram</h2></div>
+          <div id="igAccount"></div>
+
+          <h3>Reels</h3>
+          <div id="igReels"></div>
+
+          <h3>Top comments</h3>
+          <div id="igComments"></div>
+        </div>
+
+        <div class="card reveal">
+          <div class="card-head"><h2>Facebook</h2></div>
+          <div class="stat-grid" id="fbTotals"></div>
+
+          <h3>Daily</h3>
+          <div id="fbDaily"></div>
+        </div>
+
+        <div class="card reveal">
+          <div class="card-head"><h2>Run notes</h2></div>
+          <div id="notesBox"></div>
+          <p class="hint">
+            Not available automatically: YouTube impressions and CTR, per-video retention,
+            Facebook native likes/comments/shares, Instagram plays.
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/js/analytics.js"></script>
+  <script src="assets/js/core.js"></script>
+</body>
+</html>
