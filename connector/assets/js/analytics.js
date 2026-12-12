@@ -105,6 +105,25 @@ function render(p) {
 
   el("igComments").innerHTML = commentList(ig.topComments);
 
+  /* ---- All-time top / bottom reels ---- */
+  const at = p.allTime || {};
+  el("allTimeNote").textContent = at.total
+    ? "Scanned " + at.total + " reels across the whole account."
+    : "No all-time data in this report.";
+
+  const reelTable = (items) => table(
+    ["Caption", "Date", "Views", "Reach", "Likes", "Comments", "Saves", "Shares", "Avg watch"],
+    (items || []).map((r) => [
+      r.permalink ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">${esc(r.caption || r.id)}</a>` : esc(r.caption || r.id),
+      esc(r.timestamp || "—"),
+      fmt(r.views), fmt(r.reach), fmt(r.likes), fmt(r.comments), fmt(r.saves), fmt(r.shares),
+      r.avgWatchMs ? (Number(r.avgWatchMs) / 1000).toFixed(1) + "s" : "—",
+    ])
+  );
+
+  el("allTimeTop").innerHTML = reelTable(at.top);
+  el("allTimeBottom").innerHTML = reelTable(at.bottom);
+
   /* ---- Facebook ---- */
   el("fbTotals").innerHTML = [
     statCard("Followers", fb.totals?.followers),
