@@ -770,7 +770,7 @@ const Game = (() => {
     /* wheel spin */
     const spin = (vF / playerSpec.shape.wheelR) * dt;
     const visSteer = P.steer * perf.steerMax * (1 / (1 + spd * 0.10));
-    animateWheels(carGroup, spin, -visSteer);
+    animateWheels(carGroup, spin, -visSteer, P.pitch, P.roll);
 
     /* brake lights */
     const braking = br > 0.1 && vF > 0.5;
@@ -1075,6 +1075,7 @@ const Game = (() => {
     get state() { return state; }, set state(v) { state = v; },
     get rivals() { return rivalPool ? rivalPool.list : null; },
     get track() { return track; }, get perf() { return perf; }, get mode() { return mode; },
+    get car() { return carGroup; },
     get camMode() { return camMode; }
   };
 })();

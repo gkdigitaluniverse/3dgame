@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-12 (update 2) — suspension: body roll karti hai, tyres sadak par tike rehte hain
+- Pehle car ka poora group (body + chaar wheels) ek saath roll/pitch karta tha — corner mein tyres bhi ~4-5° lean ho jaate the aur braking mein wheel arch ke saath aage jhukte the. Asli car mein body dive/roll karti hai, tyre ka contact patch flat rehta hai
+- Ab har wheel hub body ka roll/pitch exactly cancel karta hai (`pivot.rotation.order = 'ZYX'`, kyunki car group `YXZ` hai) — tyre hamesha road ke perpendicular
+- Hub ka arc bhi compensate hota hai (x/y/z) — warna roll/pitch par tyre ~8 cm hawa mein udta ya road mein dhans jaata
+- Showroom preview par asar nahi (wahan body tilt 0 hai); rivals/traffic ka look wahi
+- `source/src/cars.js` (`animateWheels` + hub base offsets), `source/src/game.js` (pitch/roll pass + `Game.car` getter), build clean; headless test: menu load, 193 countdown + 300 race steps, top 87 km/h, max roll 0.077 rad par body up-vector 0.9963 vs wheel 1.0000, hub error max 3.2 mm, 0 console/page errors
+
 ## 2026-12-12 — car paint: clear coat ke saath asli body panel finish
 - Body ab `MeshPhysicalMaterial` hai — metallic base (roughness 0.34, metalness 0.52) ke upar ek patla, bahut smooth clear coat (`clearcoat` 1.0, `clearcoatRoughness` 0.055)
 - r149 ka physical material env map ko clear coat ke liye bhi sample karta hai, isliye sky/sun se ek tez highlight streak aata hai; base colour deep rehta hai, mirror-jaisa flat nahi

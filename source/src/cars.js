@@ -231,6 +231,8 @@ function quadSide(pts, xo, mat) {
 
 function makeWheel(r, w, mats, simple) {
   const pivot = new THREE.Group();
+  /* ZYX so a hub counter-rotation exactly cancels the car's YXZ tilt */
+  pivot.rotation.order = 'ZYX';
   const steer = new THREE.Group();
   const spin = new THREE.Group();
   pivot.add(steer); steer.add(spin);
@@ -444,9 +446,10 @@ function buildCar(spec, opts = {}) {
     const front = i < 2;
     const s = (i % 2 === 0) ? -1 : 1;
     const w = makeWheel(wheelR, 0.27, M, simple);
-    w.pivot.position.set(s * trackW, wheelR, front ? axles[0] : axles[1]);
+    const baseX = s * trackW, baseZ = front ? axles[0] : axles[1];
+    w.pivot.position.set(baseX, wheelR, baseZ);
     grp.add(w.pivot);
-    wheels.push({ ...w, front, side: s });
+    wheels.push({ ...w, front, side: s, baseX, baseY: wheelR, baseZ });
   }
 
   /* ---- night headlights ---- */
@@ -466,11 +469,27 @@ function buildCar(spec, opts = {}) {
   return grp;
 }
 
-function animateWheels(car, spinDelta, steerAngle) {
+function animateWheels(car, spinDelta, steerAngle, bodyPitch, bodyRoll) {
   const u = car.userData;
   if (!u || !u.wheels) return;
+  const roll = bodyRoll || 0, pitch = bodyPitch || 0;
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
   for (const w of u.wheels) {
     w.spin.rotation.x += spinDelta;
     if (w.front) w.steer.rotation.y = steerAngle;
+    if (w.baseX === undefined) continue;
+    /* The body rolls into a corner and dives under braking; the tyres
+       stay square to the road. Counter-rotate each hub by the body's
+       roll/pitch (pivot order ZYX cancels the car's YXZ tilt exactly),
+       then undo the arc that tilt swings the hub through, so the
+       contact patch neither floats above nor sinks into the tarmac. */
+    const y1 = (w.baseY + w.baseZ * sp) / cp;     /* hub height after roll */
+    const Y = (y1 - w.baseX * sr) / cr;
+    w.pivot.position.x = (w.baseX + Y * sr) / cr;
+    w.pivot.position.y = Y;
+    w.pivot.position.z = (w.baseZ - y1 * sp) / cp;
+    w.pivot.rotation.x = -pitch;
+    w.pivot.rotation.z = -roll;
   }
 }
