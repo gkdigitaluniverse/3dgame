@@ -154,6 +154,46 @@ const SFX = (() => {
   }
 
   /* one-shots */
+  /* gearshift clack — a short filtered noise burst plus a low thump, so an
+     upshift is heard as a mechanical event and not just a pitch drop */
+  function shift(up = 1) {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    try { _shift(up); } catch (e) { }
+  }
+  function _shift(up) {
+    const t = ctx.currentTime;
+    const s = noiseSource(false);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.value = up > 0 ? 1500 : 1150; bp.Q.value = 1.8;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.075, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    s.connect(bp); bp.connect(g); g.connect(bus);
+    s.start(t); s.stop(t + 0.11);
+    blip(up > 0 ? 150 : 118, 0.06, 'square', 0.05, up > 0 ? 105 : 82);
+  }
+
+  /* exhaust afterfire — one soft pop when the throttle closes at speed */
+  function pop() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    try { _pop(); } catch (e) { }
+  }
+  function _pop() {
+    const t = ctx.currentTime;
+    const s = noiseSource(false);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(700 + Math.random() * 520, t);
+    lp.frequency.exponentialRampToValueAtTime(160, t + 0.12);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    s.connect(lp); lp.connect(g); g.connect(bus);
+    s.start(t); s.stop(t + 0.18);
+    blip(96 + Math.random() * 26, 0.1, 'sine', 0.09, 62);
+  }
+
   function blip(freq, dur, type = 'sine', vol = 0.2, slideTo = null) {
     if (!ctx || muted || ctx.state !== 'running') return;
     const t = ctx.currentTime;
@@ -213,7 +253,7 @@ const SFX = (() => {
 
   return {
     init, resume, setMuted, isMuted, engine, engineOff, skid, wind, nitro,
-    coin, crash, beep, click, whoosh, levelUp,
+    coin, crash, beep, click, whoosh, levelUp, shift, pop,
     get ready() { return started; }
   };
 })();

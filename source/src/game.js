@@ -34,7 +34,8 @@ const Game = (() => {
     offroad: false, slip: 0, shake: 0, boostVis: 0,
     prevVF: 0, pitch: 0, roll: 0,
     lapTimes: [], lapStart: 0, raceStart: 0, raceTime: 0,
-    coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0
+    coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
+    gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false
   };
 
   const input = { steer: 0, throttle: 0, brake: 0, nitro: false, handbrake: false };
@@ -277,6 +278,7 @@ const Game = (() => {
     camera.lookAt(P.pos.x + f.x * 8, 1.2, P.pos.z + f.z * 8);
 
     input.steer = 0; input.throttle = 0; input.brake = 0; input.nitro = false;
+    P.gear = 0; P.shiftT = 0; P.shiftCount = 0; P.popCd = 0; P.pops = 0; P.wasThrottle = false;
     state = 'countdown';
     P.countdown = 3.9;
     P.cdFlags = {};
@@ -562,6 +564,16 @@ const Game = (() => {
     particles.push({ sprite: sp, life, max: life, vy, size, vx, vz });
   }
 
+  /* exhaust afterfire — a short orange flash out of both tailpipes; reuses
+     the smoke pool, so it costs nothing new on the GPU */
+  function exhaustPuff(fwdX, fwdZ, rgtX, rgtZ, power = 1) {
+    for (const s of [1, -1]) {
+      spawnSmoke(P.pos.x - fwdX * 2.15 + rgtX * 0.34 * s,
+                 P.pos.z - fwdZ * 2.15 + rgtZ * 0.34 * s,
+                 0xff7a2a, 0.55 * power, 0.22, 0.55, -fwdX * 1.2, -fwdZ * 1.2);
+    }
+  }
+
   function updateParticles(dt) {
     /* puffs carry the momentum they were born with, then drag out — so drift
        smoke trails behind the car instead of hovering over it */
@@ -817,10 +829,36 @@ const Game = (() => {
         P.vel.x * 0.28, P.vel.z * 0.28);
     }
 
-    /* engine audio */
+    /* engine audio — a six-speed box read off road speed, so the note climbs
+       inside a gear and drops on every upshift instead of rising in one sweep */
     const ratio = clamp(spd / perf.maxSpeed, 0, 1.2);
-    const gearPos = (ratio * 6.2) % 1;
-    const rpm = clamp(0.18 + gearPos * 0.82, 0, 1);
+    const gearRaw = ratio * 6.2;
+    const gear = Math.min(6, Math.floor(gearRaw) + 1);
+    let rpm = clamp(0.18 + (gearRaw % 1) * 0.82, 0, 1);
+
+    P.popCd = Math.max(0, P.popCd - dt);
+    if (P.gear && gear !== P.gear && spd > 3) {
+      const up = gear > P.gear;
+      P.shiftT = 0.13;
+      P.shiftCount++;
+      SFX.shift(up ? 1 : -1);
+      if (up && ratio > 0.30) { P.pops++; exhaustPuff(fwdX, fwdZ, rgtX, rgtZ, 1); }
+    }
+    P.gear = gear;
+    if (P.shiftT > 0) {              /* brief torque cut through the shift */
+      P.shiftT -= dt;
+      rpm *= 0.52;
+    }
+
+    /* lift-off afterfire: throttle shuts at speed, the exhaust cracks once */
+    const onThrottle = th > 0.35;
+    if (P.wasThrottle && !onThrottle && ratio > 0.42 && P.popCd <= 0) {
+      P.popCd = 0.55; P.pops++;
+      SFX.pop();
+      exhaustPuff(fwdX, fwdZ, rgtX, rgtZ, 0.8);
+    }
+    P.wasThrottle = onThrottle;
+
     SFX.engine(rpm, th * 0.85 + (P.nitroOn ? 0.35 : 0), ratio);
     SFX.wind(ratio);
     SFX.skid(P.slip > 0.4 ? (P.slip - 0.4) * 1.6 : 0);

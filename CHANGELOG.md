@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-13 — gearshift ab sunai deta hai: shift clack, rpm dip aur lift-off afterfire
+- Pehle rpm seedha speed se ek hi sawtooth tha — gear badalne ka koi event nahi, bas pitch ekdum gir jaati thi. Ab chhah-speed box speed se padha jaata hai aur har shift par ek chhota torque cut (~0.13 s) hota hai, isliye note gear ke andar chadhta hai aur upshift par girta hai
+- Shift par ek mechanical clack (`SFX.shift`) — bandpass noise burst + low thump; upshift aur downshift ki pitch alag
+- Lift-off afterfire: throttle band, speed ratio > 0.42 aur 0.55 s cooldown par ek soft exhaust pop (`SFX.pop`) + dono tailpipes se 0.22 s ka orange flash (smoke pool reuse, naya GPU cost nahi)
+- HUD gear (`spd-gear`) ab wahi `P.gear` padhta hai jo audio use karta hai — dash ka number theek us waqt badalta hai jab clack sunai deta hai
+- `source/src/audio.js` (naye `shift()` / `pop()`), `source/src/game.js` (gear + shift cut + `exhaustPuff`, P state reset), `source/src/ui.js` (gear readout); build clean; headless test: menu load, 260 steps weave/lift-off (2 shifts, 1 pop) + 700 steps straight (6 shifts, 2 pops, top 89 km/h), HUD gear == P.gear, 0 console/page errors
+
 ## 2026-12-12 (update 2) — suspension: body roll karti hai, tyres sadak par tike rehte hain
 - Pehle car ka poora group (body + chaar wheels) ek saath roll/pitch karta tha — corner mein tyres bhi ~4-5° lean ho jaate the aur braking mein wheel arch ke saath aage jhukte the. Asli car mein body dive/roll karti hai, tyre ka contact patch flat rehta hai
 - Ab har wheel hub body ka roll/pitch exactly cancel karta hai (`pivot.rotation.order = 'ZYX'`, kyunki car group `YXZ` hai) — tyre hamesha road ke perpendicular

@@ -120,11 +120,12 @@ const UI = (() => {
     const def = Game.track ? Game.track.def : null;
 
     const kmh = Math.abs(P.vF) * 3.6;
-    const ratio = clamp(kmh / (perf.maxSpeed * 3.6 * 1.15), 0, 1);
     let gear;
     if (P.vF < -0.5) gear = 'R';
     else if (kmh < 1.5) gear = 'N';
-    else gear = String(clamp(Math.floor(ratio * 6.4) + 1, 1, 6));
+    /* read the same gear the engine note and the shift clack use, so the
+       number on the dash changes exactly when you hear the change */
+    else gear = String(clamp(P.gear || 1, 1, 6));
     setSpeed(kmh, gear);
 
     const nf = el['nitro-fill'];
