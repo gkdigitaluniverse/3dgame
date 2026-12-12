@@ -172,6 +172,47 @@ function showWeek(week) {
   }
 }
 
+/* ---- generate now ---- */
+el("btnGenerate").onclick = async () => {
+  const btn = el("btnGenerate");
+  const status = el("weekStatus");
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Generating';
+
+  try {
+    const { data: { session } } = await sbAnalytics.auth.getSession();
+    if (!session) throw new Error("Please sign in first");
+
+    status.textContent = "Pulling last 7 days from YouTube, Instagram and Facebook…";
+
+    const res = await fetch(
+      window.APP_CONFIG.SUPABASE_URL + "/functions/v1/analytics-worker?action=run",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + session.access_token,
+        },
+        body: JSON.stringify({ action: "run" }),
+      }
+    );
+
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || "Report generation failed");
+
+    status.textContent = "Report ready for week ending " + out.weekEnding +
+      (out.driveUrl ? " — saved to Drive." : " — Drive save failed.");
+
+    await loadWeeks();
+  } catch (e) {
+    status.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Generate now";
+  }
+};
+
 /* ---- auth gate ---- */
 (async () => {
   const { data: { session } } = await sbAnalytics.auth.getSession();
