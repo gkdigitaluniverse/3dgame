@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-13 (update 2) — weight transfer: brake par aage ka bojh, throttle par peeche ka
+- Pehle lateral grip aur turn-in dono constant the — brake dabao ya throttle, car bilkul same tarah mudti thi. Asli car mein brake lagao to wazan front axle par aata hai (front bite, turn-in tez, tail halka) aur throttle par wazan rear par baithta hai (rear grip, stability)
+- Ab `aF` (longitudinal accel) se ek damped `P.load` nikalta hai (−0.55…0.55); braking par front grip multiplier 1.16× tak, rear 0.87× tak — matlab trail-braking mein car corner mein ghus kar ghoomti hai aur corner exit par throttle car ko seedha karta hai
+- Load `damp(..., 6, dt)` se smooth hai, isliye brake chhodne par 0.2 s mein wapas neutral; handbrake/offroad/handling-level multipliers jaise the waise hi multiply hote hain
+- Clean line par asar nahi: baseline build aur naya build dono 133.7 km/h, 220 m, 0 offroad steps — farq sirf grip limit par dikhta hai
+- `source/src/game.js` (`P.load`, `frontMul`/`rearMul` in `stepPlayer`) only; build clean; headless test: menu load, 875 physics steps on racing line, 0 console/page errors
+
 ## 2026-12-13 — gearshift ab sunai deta hai: shift clack, rpm dip aur lift-off afterfire
 - Pehle rpm seedha speed se ek hi sawtooth tha — gear badalne ka koi event nahi, bas pitch ekdum gir jaati thi. Ab chhah-speed box speed se padha jaata hai aur har shift par ek chhota torque cut (~0.13 s) hota hai, isliye note gear ke andar chadhta hai aur upshift par girta hai
 - Shift par ek mechanical clack (`SFX.shift`) — bandpass noise burst + low thump; upshift aur downshift ki pitch alag

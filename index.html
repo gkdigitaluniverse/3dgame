@@ -3040,7 +3040,7 @@ const Game = (() => {
     nitro: 100, nitroMax: 100, nitroOn: false,
     lap: 1, lastS: 0, dist: 0, position: 1, racers: 1,
     offroad: false, slip: 0, shake: 0, boostVis: 0,
-    prevVF: 0, pitch: 0, roll: 0,
+    prevVF: 0, pitch: 0, roll: 0, load: 0,
     lapTimes: [], lapStart: 0, raceStart: 0, raceTime: 0,
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false
@@ -3287,6 +3287,7 @@ const Game = (() => {
 
     input.steer = 0; input.throttle = 0; input.brake = 0; input.nitro = false;
     P.gear = 0; P.shiftT = 0; P.shiftCount = 0; P.popCd = 0; P.pops = 0; P.wasThrottle = false;
+    P.load = 0;
     state = 'countdown';
     P.countdown = 3.9;
     P.cdFlags = {};
@@ -3639,6 +3640,16 @@ const Game = (() => {
     if (th <= 0.02 && br <= 0.02) aF -= vF * 0.62;
     if (input.handbrake) aF -= vF * 1.2;
 
+    /* ---- longitudinal load transfer ----
+       braking throws the weight onto the front axle, throttle squats it
+       onto the rear. Front load sharpens turn-in, rear load adds rear
+       grip — that difference is what makes trail-braking into a corner
+       and picking the throttle up on exit feel like two different cars. */
+    const loadT = clamp(-aF / 22, -0.55, 0.55);
+    P.load = damp(P.load, loadT, 6, dt);
+    const frontMul = 1 + 0.16 * P.load;     /* brakes on → more bite */
+    const rearMul = 1 - 0.13 * P.load;      /* brakes on → looser tail */
+
     vF += aF * dt;
     if (vF > maxS) vF = lerp(vF, maxS, 1 - Math.exp(-8 * dt));
     if (vF < -10) vF = -10;
@@ -3648,14 +3659,14 @@ const Game = (() => {
     const spd = Math.abs(vF);
     const maxLat = perf.maxLat * hand.lat * (input.handbrake ? 0.62 : 1) * (offroad ? 0.62 : 1);
     const blend = clamp(spd / 7, 0, 1);
-    const demand = P.steer * maxLat * (1 - 0.10 * clamp(spd / perf.maxSpeed, 0, 1));
+    const demand = P.steer * maxLat * frontMul * (1 - 0.10 * clamp(spd / perf.maxSpeed, 0, 1));
     let yawRate = (demand / Math.max(spd, 4.5)) * blend;
     if (vF < -0.3) yawRate = -yawRate;
     if (input.handbrake) yawRate *= 1.30;
     P.yaw -= yawRate * dt;
 
     /* lateral grip */
-    const gripK = perf.grip * hand.grip * (input.handbrake ? 0.32 : 1) * (offroad ? 0.55 : 1);
+    const gripK = perf.grip * hand.grip * rearMul * (input.handbrake ? 0.32 : 1) * (offroad ? 0.55 : 1);
     vS *= Math.exp(-gripK * 9 * dt);
 
     /* recompose */
