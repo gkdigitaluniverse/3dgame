@@ -5,7 +5,7 @@ const Game = (() => {
   let renderer, scene, camera, clock;
   let track = null, trackDef = null, world = null, env = null;
   let player = null, playerSpec = null, perf = null;
-  let carGroup = null, carShadow = null;
+  let carGroup = null, carShadow = null, brakePool = null;
 
   let trafficPool = null, rivalPool = null;
   let coins = [], coinInst = null;
@@ -175,6 +175,7 @@ const Game = (() => {
     env = null;
     if (carGroup) { scene.remove(carGroup); carGroup = null; }
     if (carShadow) { scene.remove(carShadow); carShadow = null; }
+    if (brakePool) { scene.remove(brakePool); brakePool = null; }
     for (const k of ['trafficPool', 'rivalPool', 'coinInst', 'skidInst']) {
       const o = { trafficPool, rivalPool, coinInst, skidInst }[k];
       if (o) { scene.remove(o.mesh || o); }
@@ -222,6 +223,11 @@ const Game = (() => {
     carShadow = buildContactShadow(playerSpec);
     scene.add(carShadow);
 
+    /* red pool the brake lights throw on the tarmac (created once, hidden
+       until the player actually brakes) */
+    brakePool = buildBrakePool(playerSpec);
+    scene.add(brakePool);
+
     /* boost flames */
     boostFlames.length = 0;
     const flameGeo = new THREE.ConeGeometry(0.16, 1.1, 8, 1, true);
@@ -258,7 +264,7 @@ const Game = (() => {
     P.lap = 1; P.lastS = 6; P.dist = 6; P.position = 1;
     P.gates = 0; P.travel = 0; P.lapCd = 0;
     P.offroad = false; P.slip = 0; P.shake = 0; P.boostVis = 0;
-    P.prevVF = 0; P.pitch = 0; P.roll = 0;
+    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0;
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.coinsRun = 0; P.topSpeed = 0; P.drifts = 0; P.crashCd = 0;
     P.racers = 1 + (rivalPool ? rivalPool.count : 0);
@@ -269,6 +275,10 @@ const Game = (() => {
     if (carShadow) {
       carShadow.position.set(P.pos.x, 0.02, P.pos.z);
       carShadow.rotation.y = P.yaw;
+    }
+    if (brakePool) {
+      brakePool.visible = false;
+      brakePool.material.opacity = 0;
     }
 
     /* camera snap */
@@ -795,11 +805,26 @@ const Game = (() => {
     const visSteer = P.steer * perf.steerMax * (1 / (1 + spd * 0.10));
     animateWheels(carGroup, spin, -visSteer, P.pitch, P.roll);
 
-    /* brake lights */
-    const braking = br > 0.1 && vF > 0.5;
+    /* brake lights: the lens brightens with pedal pressure (not a binary
+       on/off), blooms into a soft halo, and throws a red pool on the road
+       behind the car. The handbrake lights them too, as on a real car. */
+    const brakeAmt = clamp(br + (input.handbrake ? 1 : 0), 0, 1);
+    const braking = brakeAmt > 0.05 && vF > 0.5;
+    P.brakeVis = damp(P.brakeVis || 0, braking ? 1 : 0, 20, dt);
+    const bv = P.brakeVis;
     const u = carGroup.userData;
-    u.tailMat.emissiveIntensity = braking ? 3.2 : 0.7;
-    u.headMat.emissiveIntensity = env.theme.night ? 2.4 : 1.4;
+    const night = !!env.theme.night;
+    u.tailMat.emissiveIntensity = 0.7 + 2.5 * bv * (0.62 + 0.38 * brakeAmt);
+    if (u.tailGlow) u.tailGlow.material.opacity = bv * (night ? 0.92 : 0.70);
+    u.headMat.emissiveIntensity = night ? 2.4 : 1.4;
+    if (brakePool) {
+      brakePool.visible = bv > 0.02;
+      if (brakePool.visible) {
+        brakePool.position.set(P.pos.x - fwdX * 1.75, 0.03, P.pos.z - fwdZ * 1.75);
+        brakePool.rotation.y = P.yaw;
+        brakePool.material.opacity = bv * (night ? 0.60 : 0.32);
+      }
+    }
 
     /* nitro visuals */
     P.boostVis = damp(P.boostVis, P.nitroOn ? 1 : 0, 9, dt);
@@ -1124,7 +1149,7 @@ const Game = (() => {
     get state() { return state; }, set state(v) { state = v; },
     get rivals() { return rivalPool ? rivalPool.list : null; },
     get track() { return track; }, get perf() { return perf; }, get mode() { return mode; },
-    get car() { return carGroup; },
+    get car() { return carGroup; }, get brakePool() { return brakePool; },
     get camMode() { return camMode; }
   };
 })();

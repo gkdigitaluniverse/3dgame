@@ -164,6 +164,56 @@ function buildContactShadow(spec, opacity = 0.62) {
   return m;
 }
 
+/* ---------- brake light glow ----------
+   Real lamps are not just bright pixels: the lens blooms into the haze and
+   throws a red pool on the tarmac behind the car. Both are faked with one
+   additive gradient (no extra real lights), and both are driven by brake
+   pressure so they cost nothing while the player is off the middle pedal. */
+const GLOW_TEX = (() => {
+  let t = null;
+  return () => {
+    if (t) return t;
+    t = makeTex(128, 128, (x, w, h) => {
+      x.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2;
+      const g = x.createRadialGradient(cx, cy, 2, cx, cy, w * 0.5);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.28, 'rgba(255,255,255,0.58)');
+      g.addColorStop(0.62, 'rgba(255,255,255,0.15)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g;
+      x.fillRect(0, 0, w, h);
+    }, { clamp: true, linear: true });
+    return t;
+  };
+})();
+
+function glowMat(color, opacity) {
+  return new THREE.MeshBasicMaterial({
+    map: GLOW_TEX(), color, transparent: true, opacity,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+  });
+}
+
+/* flat red pool on the road behind the tail — kept in world space (like the
+   contact shadow) so body pitch/roll never tips it into the tarmac */
+function buildBrakePool(spec) {
+  const sh = spec.shape;
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.rotateX(-Math.PI / 2);
+  const mat = glowMat(0xff1c08, 0);
+  mat.polygonOffset = true;
+  mat.polygonOffsetFactor = -3;
+  mat.polygonOffsetUnits = -3;
+  const m = new THREE.Mesh(geo, mat);
+  m.scale.set(sh.wid * 1.55, 1, 2.6);
+  m.position.y = 0.03;
+  m.renderOrder = 3;
+  m.frustumCulled = false;
+  m.visible = false;
+  return m;
+}
+
 /* ---------- helpers ---------- */
 function extrudeShape(pts, depth, bevel = 0.045) {
   const sh = new THREE.Shape();
@@ -387,6 +437,14 @@ function buildCar(spec, opts = {}) {
   const tail2 = new THREE.Mesh(BOX(W * 0.22, 0.035, 0.04), M.tail);
   tail2.position.set(0, P.tail + 0.015, -hw + 0.01);
   grp.add(tail2);
+  /* halo: the lens blooming into the air just behind the bar */
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat(0xff2a12, 0));
+  halo.position.set(0, P.tail - 0.03, -hw - 0.07);
+  halo.rotation.y = Math.PI;
+  halo.scale.set(W * 1.45, 0.60, 1);
+  halo.renderOrder = 4;
+  halo.frustumCulled = false;
+  grp.add(halo);
 
   /* exhausts */
   for (const s of [1, -1]) {
@@ -465,7 +523,7 @@ function buildCar(spec, opts = {}) {
     }
   }
 
-  grp.userData = { spec, wheels, tailLight: tail, tailLight2: tail2, spots, headMat: M.head, tailMat: M.tail, bodyMat: M.body };
+  grp.userData = { spec, wheels, tailLight: tail, tailLight2: tail2, tailGlow: halo, spots, headMat: M.head, tailMat: M.tail, bodyMat: M.body };
   return grp;
 }
 

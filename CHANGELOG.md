@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-14 — brake light: pedal ke hisaab se chamak, halo aur road par laal pool
+- Pehle brake light ek binary switch tha (`br > 0.1` → 3.2, warna 0.7) — halka touch aur full stomp ek jaisa dikhta tha, aur lamp ke aas-paas koi glow nahi tha
+- Ab `P.brakeVis` (damp, λ=20) brake pressure se scale hota hai aur lens ki emissive 0.7 se 3.2 tak jaati hai — trail-braking mein pehle halki laal, phir tez; pedal chhodne par ~0.15 s mein wapas
+- Do sasta fake light, koi naya real light nahi (search se yahi approach mila): tail bar ke peeche ek additive halo plane (lens ka bloom hawa mein) aur road par ek flat laal pool jo car ke 1.75 m peeche baithta hai — contact shadow ki tarah world space mein, isliye body pitch/roll use tarmac mein nahi dhansaata
+- Handbrake bhi brake lights jalata hai (asli car jaisa). Raat (Neo Harbour) mein halo 0.92 / pool 0.60, din mein 0.70 / 0.32 — din ki roshni mein pool bas halka sa dikhta hai
+- Rivals aur traffic instanced meshes hain apne material ke saath, unki lights par koi asar nahi; pool sirf tab draw hota hai jab `brakeVis > 0.02`
+- `source/src/cars.js` (`GLOW_TEX`, `glowMat`, `buildBrakePool`, halo in `buildCar`), `source/src/game.js` (`P.brakeVis`, pool create/update/reset, `brakePool` getter); build clean; headless test: menu load, 320 physics steps (coast → throttle → hard brake → release), brakeVis 0→1→0, halo max 0.70, pool visible y=0.03, night track halo 0.92 / pool 0.60, 0 console/page errors
+
 ## 2026-12-13 (update 2) — weight transfer: brake par aage ka bojh, throttle par peeche ka
 - Pehle lateral grip aur turn-in dono constant the — brake dabao ya throttle, car bilkul same tarah mudti thi. Asli car mein brake lagao to wazan front axle par aata hai (front bite, turn-in tez, tail halka) aur throttle par wazan rear par baithta hai (rear grip, stability)
 - Ab `aF` (longitudinal accel) se ek damped `P.load` nikalta hai (−0.55…0.55); braking par front grip multiplier 1.16× tak, rear 0.87× tak — matlab trail-braking mein car corner mein ghus kar ghoomti hai aur corner exit par throttle car ko seedha karta hai
