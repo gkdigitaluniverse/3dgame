@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-15 — headlight beam: raat mein lamps ab sadak par roshni daalte hain
+- Pehle night cars (Neo Harbour) par do real SpotLight the, par road material dark hone se unka asar flat padta tha — car ke aage tarmac bas thoda halka tha, lamp ka koi shape nahi dikhta tha. Search se yahi pattern mila: shipped racers headlight ke saath ek painted road wedge bhi rakhte hain, kyunki spotlight akela low-angle par wash out ho jaata hai
+- Ab nose se shuru hone wala ek trapezoid wedge (2.9 m chauda → 9.6 m, 25 m lamba) tarmac par additive gradient ke saath baithta hai — bumper ke paas tez, door jaate fade. Koi naya real light nahi, koi shadow cost nahi (brake pool wala hi trick)
+- Texture do gradient se banta hai: length ke saath alpha, aur `destination-in` se kinare soft — cone ka koi hard edge nahi
+- Beam world space mein flat rehta hai (y=0.04), isliye body dive/roll use sadak mein nahi dhansaata; `P.steer * 0.10` se halka sa steering ki taraf ghoomta hai (cornering lamp jaisa), aur race start par 6/s se fade-in hota hai
+- Sirf night theme par banta hai — din ke circuits par object hi nahi banta, isliye unka framerate aur look waisa hi
+- `source/src/cars.js` (`BEAM_TEX`, `buildHeadPool`), `source/src/game.js` (`headPool` create/clear/reset/update, `headPool` getter); build clean (934 KB); headless test: menu load, 340 night physics steps — beam opacity 0 → 0.55, visible, position finite, 2 spotlights intact, 49 km/h; day track (coast) par `headPool` null aur 80 steps clean, 0 console/page errors
+
 ## 2026-12-14 (update 2) — kerb rumble: rumble strip par car ab kaanpti hai
 - Pehle kerb sirf ek texture tha — us par se guzarna bilkul flat tha, bas `offroad` flag 0.7 m baad lagta tha. Asli car mein strip ek ribbed ridge hai: tyre uspar uchhalta hai, body vertical rattle karti hai, awaaz aati hai aur grip thodi kam hoti hai
 - Ab har physics step par `pr.lat` se `P.kerb` (0…1) nikalta hai — strip halfW se halfW+0.9 tak hai, isliye 0.20 m bahar se feel hota hai aur 0.92 m par fade; 5 m/s se neeche kuch nahi

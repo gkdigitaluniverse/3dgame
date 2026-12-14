@@ -5,7 +5,7 @@ const Game = (() => {
   let renderer, scene, camera, clock;
   let track = null, trackDef = null, world = null, env = null;
   let player = null, playerSpec = null, perf = null;
-  let carGroup = null, carShadow = null, brakePool = null;
+  let carGroup = null, carShadow = null, brakePool = null, headPool = null;
 
   let trafficPool = null, rivalPool = null;
   let coins = [], coinInst = null;
@@ -177,6 +177,7 @@ const Game = (() => {
     if (carGroup) { scene.remove(carGroup); carGroup = null; }
     if (carShadow) { scene.remove(carShadow); carShadow = null; }
     if (brakePool) { scene.remove(brakePool); brakePool = null; }
+    if (headPool) { scene.remove(headPool); headPool = null; }
     for (const k of ['trafficPool', 'rivalPool', 'coinInst', 'skidInst']) {
       const o = { trafficPool, rivalPool, coinInst, skidInst }[k];
       if (o) { scene.remove(o.mesh || o); }
@@ -229,6 +230,13 @@ const Game = (() => {
     brakePool = buildBrakePool(playerSpec);
     scene.add(brakePool);
 
+    /* the beam the headlights lay on the tarmac — night tracks only, so a
+       day circuit never pays for it */
+    if (env.theme.night) {
+      headPool = buildHeadPool(playerSpec);
+      scene.add(headPool);
+    }
+
     /* boost flames */
     boostFlames.length = 0;
     const flameGeo = new THREE.ConeGeometry(0.16, 1.1, 8, 1, true);
@@ -280,6 +288,10 @@ const Game = (() => {
     if (brakePool) {
       brakePool.visible = false;
       brakePool.material.opacity = 0;
+    }
+    if (headPool) {
+      headPool.visible = false;
+      headPool.material.opacity = 0;
     }
 
     /* camera snap */
@@ -847,6 +859,16 @@ const Game = (() => {
       }
     }
 
+    /* headlights: the painted beam follows the nose, swings a few degrees
+       into the steering (like a cornering lamp) and fades in on race start */
+    if (headPool) {
+      const nose = headPool.userData.nose;
+      headPool.visible = true;
+      headPool.position.set(P.pos.x + fwdX * (nose - 0.1), 0.04, P.pos.z + fwdZ * (nose - 0.1));
+      headPool.rotation.y = P.yaw + P.steer * 0.10;
+      headPool.material.opacity = damp(headPool.material.opacity || 0, 0.55, 6, dt);
+    }
+
     /* nitro visuals */
     P.boostVis = damp(P.boostVis, P.nitroOn ? 1 : 0, 9, dt);
     for (const f of boostFlames) {
@@ -1180,6 +1202,7 @@ const Game = (() => {
     get rivals() { return rivalPool ? rivalPool.list : null; },
     get track() { return track; }, get perf() { return perf; }, get mode() { return mode; },
     get car() { return carGroup; }, get brakePool() { return brakePool; },
+    get headPool() { return headPool; },
     get camMode() { return camMode; }
   };
 })();

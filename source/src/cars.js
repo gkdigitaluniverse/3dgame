@@ -214,6 +214,74 @@ function buildBrakePool(spec) {
   return m;
 }
 
+/* ---------- headlight pool ----------
+   The night cars already carry two real spotlights, but a real lamp also
+   lays a bright wedge on the tarmac: hot just past the bumper, fanning out
+   and gone by ~25 m. A spotlight alone reads flat here because the road
+   material is dark and its specular is broad, so the wedge is painted with
+   the same additive-gradient trick as the brake pool (no extra light, no
+   shadow cost). */
+const BEAM_TEX = (() => {
+  let t = null;
+  return () => {
+    if (t) return t;
+    t = makeTex(128, 256, (x, w, h) => {
+      x.clearRect(0, 0, w, h);
+      /* v=0 (canvas bottom) sits at the bumper, v=1 (top) at the far end */
+      const g = x.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.20, 'rgba(255,255,255,0.30)');
+      g.addColorStop(0.55, 'rgba(255,255,255,0.70)');
+      g.addColorStop(1, 'rgba(255,255,255,1)');
+      x.fillStyle = g;
+      x.fillRect(0, 0, w, h);
+      /* soften the sides so the cone has no hard edge */
+      const e = x.createLinearGradient(0, 0, w, 0);
+      e.addColorStop(0, 'rgba(0,0,0,0)');
+      e.addColorStop(0.16, 'rgba(0,0,0,1)');
+      e.addColorStop(0.84, 'rgba(0,0,0,1)');
+      e.addColorStop(1, 'rgba(0,0,0,0)');
+      x.globalCompositeOperation = 'destination-in';
+      x.fillStyle = e;
+      x.fillRect(0, 0, w, h);
+      x.globalCompositeOperation = 'source-over';
+    }, { clamp: true, linear: true });
+    return t;
+  };
+})();
+
+/* trapezoid, flat on the road: narrow at the nose, wide and faded at 25 m.
+   Kept in world space (like the brake pool) so body pitch/roll never tips
+   the beam into the tarmac. */
+function buildHeadPool(spec) {
+  const hw = spec.shape.len / 2;
+  const near = 2.9, far = 9.6, len = 25;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    -near / 2, 0, 0, near / 2, 0, 0, far / 2, 0, len, -far / 2, 0, len
+  ]), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([
+    0, 0, 1, 0, 1, 1, 0, 1
+  ]), 2));
+  geo.setIndex([0, 2, 1, 0, 3, 2]);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshBasicMaterial({
+    map: BEAM_TEX(), color: 0xdcefff, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    side: THREE.DoubleSide
+  });
+  mat.polygonOffset = true;
+  mat.polygonOffsetFactor = -4;
+  mat.polygonOffsetUnits = -4;
+  const m = new THREE.Mesh(geo, mat);
+  m.position.y = 0.04;
+  m.renderOrder = 3;
+  m.frustumCulled = false;
+  m.visible = false;
+  m.userData.nose = hw;
+  return m;
+}
+
 /* ---------- helpers ---------- */
 function extrudeShape(pts, depth, bevel = 0.045) {
   const sh = new THREE.Shape();
