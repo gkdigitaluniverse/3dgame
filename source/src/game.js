@@ -35,7 +35,8 @@ const Game = (() => {
     prevVF: 0, pitch: 0, roll: 0, load: 0,
     lapTimes: [], lapStart: 0, raceStart: 0, raceTime: 0,
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
-    gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false
+    gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
+    kerb: 0, kerbPhase: 0
   };
 
   const input = { steer: 0, throttle: 0, brake: 0, nitro: false, handbrake: false };
@@ -264,7 +265,7 @@ const Game = (() => {
     P.lap = 1; P.lastS = 6; P.dist = 6; P.position = 1;
     P.gates = 0; P.travel = 0; P.lapCd = 0;
     P.offroad = false; P.slip = 0; P.shake = 0; P.boostVis = 0;
-    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0;
+    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.kerb = 0; P.kerbPhase = 0;
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.coinsRun = 0; P.topSpeed = 0; P.drifts = 0; P.crashCd = 0;
     P.racers = 1 + (rivalPool ? rivalPool.count : 0);
@@ -659,7 +660,10 @@ const Game = (() => {
     /* ---- steering: lateral-grip limited ---- */
     P.steer = damp(P.steer, clamp(input.steer, -1, 1), 9, dt);
     const spd = Math.abs(vF);
-    const maxLat = perf.maxLat * hand.lat * (input.handbrake ? 0.62 : 1) * (offroad ? 0.62 : 1);
+    /* rumble strip is a ribbed ridge: the tyre skips over it instead of
+       biting, so lateral grip and drive both drop a little while on it */
+    const kerbMul = 1 - 0.10 * P.kerb;
+    const maxLat = perf.maxLat * hand.lat * kerbMul * (input.handbrake ? 0.62 : 1) * (offroad ? 0.62 : 1);
     const blend = clamp(spd / 7, 0, 1);
     const demand = P.steer * maxLat * frontMul * (1 - 0.10 * clamp(spd / perf.maxSpeed, 0, 1));
     let yawRate = (demand / Math.max(spd, 4.5)) * blend;
@@ -668,7 +672,7 @@ const Game = (() => {
     P.yaw -= yawRate * dt;
 
     /* lateral grip */
-    const gripK = perf.grip * hand.grip * rearMul * (input.handbrake ? 0.32 : 1) * (offroad ? 0.55 : 1);
+    const gripK = perf.grip * hand.grip * rearMul * kerbMul * (input.handbrake ? 0.32 : 1) * (offroad ? 0.55 : 1);
     vS *= Math.exp(-gripK * 9 * dt);
 
     /* recompose */
@@ -718,6 +722,19 @@ const Game = (() => {
       }
       P.lastS = s;
       P.dist = (P.lap - 1) * track.length + s;
+
+      /* ---- kerb ----
+         track.js lays the rumble strips from halfW to halfW+0.9, and the
+         shoulder takes over past halfW+0.7 — so the strip is felt from
+         0.20 m out and fades again by 0.92 m. Below walking pace there is
+         nothing to rattle. */
+      const outK = Math.abs(pr.lat) - track.halfW;
+      const kerbT = clamp(Math.min(outK / 0.20, (0.92 - outK) / 0.22), 0, 1) *
+                    clamp(Math.abs(vF) / 5, 0, 1);
+      /* a tyre reaches the strip and hits it in one frame, so the onset is
+         fast (λ=45) and the release slow (λ=9) — the hit reads as an impact
+         and the rattle dies away as the car climbs back onto the asphalt */
+      P.kerb = damp(P.kerb, kerbT, kerbT > P.kerb ? 45 : 9, dt);
     } else if (world) {
       const before = Math.abs(P.vF);
       const hitB = world.resolve(P.pos, 1.15);
@@ -785,7 +802,11 @@ const Game = (() => {
     const latA = vF * yawRate;
     P.roll = damp(P.roll, clamp(-latA * 0.0075, -0.10, 0.10), 8, dt);
 
-    carGroup.position.set(P.pos.x, 0, P.pos.z);
+    /* kerb heave: the wheels ride up over the ribs, so the whole car
+       rattles vertically — the contact shadow stays flat on the road */
+    P.kerbPhase += dt * (26 + spd * 1.4);
+    const heave = Math.sin(P.kerbPhase) * 0.045 * P.kerb * clamp(spd / 8, 0, 1);
+    carGroup.position.set(P.pos.x, heave, P.pos.z);
     carGroup.rotation.set(P.pitch, P.yaw, P.roll);
 
     /* contact shadow: flat on the road, yawed with the car, breathing
@@ -898,6 +919,7 @@ const Game = (() => {
     SFX.engine(rpm, th * 0.85 + (P.nitroOn ? 0.35 : 0), ratio);
     SFX.wind(ratio);
     SFX.skid(P.slip > 0.4 ? (P.slip - 0.4) * 1.6 : 0);
+    SFX.kerb(P.kerb);
     SFX.nitro(P.nitroOn, 1);
 
     P.topSpeed = Math.max(P.topSpeed, spd * 3.6);
@@ -972,6 +994,14 @@ const Game = (() => {
     if (rumble > 0.001) {
       camera.position.y += (Math.random() - .5) * rumble;
       camera.position.x += (Math.random() - .5) * rumble * 0.5;
+    }
+
+    /* kerb rattle — much sharper and higher-frequency than the road rumble,
+       so clipping a rumble strip reads through the camera itself */
+    if (P.kerb > 0.01) {
+      const kr = P.kerb * (camMode === 1 ? 0.045 : 0.030);
+      camera.position.y += (Math.random() - .5) * kr;
+      camera.position.x += (Math.random() - .5) * kr;
     }
 
     tmpV.set(P.pos.x + fwdX * ahead, 1.02, P.pos.z + fwdZ * ahead);

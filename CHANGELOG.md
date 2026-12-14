@@ -2,6 +2,16 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-14 (update 2) — kerb rumble: rumble strip par car ab kaanpti hai
+- Pehle kerb sirf ek texture tha — us par se guzarna bilkul flat tha, bas `offroad` flag 0.7 m baad lagta tha. Asli car mein strip ek ribbed ridge hai: tyre uspar uchhalta hai, body vertical rattle karti hai, awaaz aati hai aur grip thodi kam hoti hai
+- Ab har physics step par `pr.lat` se `P.kerb` (0…1) nikalta hai — strip halfW se halfW+0.9 tak hai, isliye 0.20 m bahar se feel hota hai aur 0.92 m par fade; 5 m/s se neeche kuch nahi
+- Onset tez (λ=45) aur release dheema (λ=9) — tyre ek frame mein strip par chadhta hai, isliye hit impact jaisa lagta hai, aur wapas tarmac par aane par rattle 0.2 s mein mar jaata hai
+- Body heave: `P.kerbPhase` (26 + speed rad/s) se car group ka y ±4.5 cm tak hilta hai; contact shadow road par flat rehta hai, isliye car zameen se juda dikhta hai
+- Camera rattle road rumble se alag aur tez hai (chase 0.030, cockpit 0.045) — crash shake se multiply nahi hota
+- Awaaz: `SFX.kerb()` — ek noise loop ke do bandpass (300 Hz chatter + 1500 Hz grit), kerb amount se gain aur pitch dono badhte hain; brake light jaisa koi naya light nahi, sirf audio
+- Grip cost: strip par lateral grip aur cornering 10% tak kam (`kerbMul`) — kerb cutting ab free nahi hai. Clean line par `P.kerb` exactly 0, isliye baseline handling waisi hi
+- `source/src/game.js` (`P.kerb`/`P.kerbPhase`, kerb calc in `stepPlayer`, heave, camera rattle, `SFX.kerb` call), `source/src/audio.js` (kerb noise chain + `kerb()`); build clean; headless test: menu load, 1400 physics steps — centreline par 400 steps kerb 0 / car y 0 (max lat 0.88 m, 127 km/h), strip par maxKerb 0.862 @ lat 9.12, peak heave 3.3 cm, 22 steps strip par, wapas line par kerb 0, open world 300 steps kerb 0, 0 console/page errors
+
 ## 2026-12-14 — brake light: pedal ke hisaab se chamak, halo aur road par laal pool
 - Pehle brake light ek binary switch tha (`br > 0.1` → 3.2, warna 0.7) — halka touch aur full stomp ek jaisa dikhta tha, aur lamp ke aas-paas koi glow nahi tha
 - Ab `P.brakeVis` (damp, λ=20) brake pressure se scale hota hai aur lens ki emissive 0.7 se 3.2 tak jaati hai — trail-braking mein pehle halki laal, phir tez; pedal chhodne par ~0.15 s mein wapas

@@ -5,7 +5,7 @@
    ============================================================ */
 const SFX = (() => {
   let ctx = null, master = null, bus = null, noiseBuf = null;
-  let eng = null, skidN = null, windN = null, nitroN = null, boostOsc = null;
+  let eng = null, skidN = null, windN = null, nitroN = null, boostOsc = null, kerbN = null;
   let muted = false, started = false;
 
   function makeNoise(seconds = 2) {
@@ -84,6 +84,21 @@ const SFX = (() => {
     sk.connect(skBP); skBP.connect(skG); skG.connect(bus); sk.start();
     skidN = { g: skG, f: skBP };
 
+    /* ---- kerb / rumble strip ----
+       a strip is a ribbed ridge, so it sounds like a fast low chatter with
+       a gritty top layer, not like tyre squeal. Two band-passed slices of
+       the same noise loop, both driven by how much of the car is on it. */
+    const kb = noiseSource();
+    const kbA = ctx.createBiquadFilter(); kbA.type = 'bandpass'; kbA.frequency.value = 300; kbA.Q.value = 1.1;
+    const kbB = ctx.createBiquadFilter(); kbB.type = 'bandpass'; kbB.frequency.value = 1500; kbB.Q.value = 3.0;
+    const kbGA = ctx.createGain(); kbGA.gain.value = 0.80;
+    const kbGB = ctx.createGain(); kbGB.gain.value = 0.32;
+    const kbG = ctx.createGain(); kbG.gain.value = 0;
+    kb.connect(kbA); kbA.connect(kbGA); kbGA.connect(kbG);
+    kb.connect(kbB); kbB.connect(kbGB); kbGB.connect(kbG);
+    kbG.connect(bus); kb.start();
+    kerbN = { g: kbG, f: kbA, f2: kbB };
+
     /* ---- wind ---- */
     const wn = noiseSource(); const wnLP = ctx.createBiquadFilter();
     wnLP.type = 'lowpass'; wnLP.frequency.value = 760;
@@ -133,11 +148,20 @@ const SFX = (() => {
     eng.eGain.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
     if (skidN) skidN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
     if (windN) windN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+    if (kerbN) kerbN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
   }
   function skid(a) {
     if (!skidN || !ctx) return;
     skidN.g.gain.setTargetAtTime(Math.min(0.14, a * 0.14), ctx.currentTime, 0.05);
     skidN.f.frequency.setTargetAtTime(1700 + a * 1400, ctx.currentTime, 0.1);
+  }
+  /* kerb(a): a = 0…1, how hard the car is riding the rumble strip */
+  function kerb(a) {
+    if (!kerbN || !ctx) return;
+    const t = ctx.currentTime;
+    kerbN.g.gain.setTargetAtTime(Math.min(0.11, a * 0.11), t, 0.04);
+    kerbN.f.frequency.setTargetAtTime(240 + a * 260, t, 0.08);
+    kerbN.f2.frequency.setTargetAtTime(1150 + a * 1400, t, 0.08);
   }
   function wind(s) {
     if (!windN || !ctx) return;
@@ -252,7 +276,7 @@ const SFX = (() => {
   }
 
   return {
-    init, resume, setMuted, isMuted, engine, engineOff, skid, wind, nitro,
+    init, resume, setMuted, isMuted, engine, engineOff, skid, wind, kerb, nitro,
     coin, crash, beep, click, whoosh, levelUp, shift, pop,
     get ready() { return started; }
   };
