@@ -471,6 +471,7 @@
     updateInput();
     if (Game.state === 'race' || Game.state === 'countdown') UI.hudTick();
     Game.update(dt);
+    FX.update(dt);
   }
 
   /* ---------------- boot ---------------- */
@@ -478,6 +479,7 @@
     try {
       UI.init();
       Game.init($('gl'));
+      FX.init();
       Game.setQuality(S.d.quality);
       Game.setHandling(S.d.handling);
       SFX.setMuted(S.d.muted);

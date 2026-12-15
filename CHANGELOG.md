@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-16 — speed streaks: tez chalne par screen ke kinare se lines udti hain
+- Pehle speed ka sirf ek visual cue tha — camera ka FOV khulta tha (60° → 74°), par frame ke kinare bilkul shaant rehte the. Search se yahi pattern mila: shipped racers FOV ke upar ek teesri layer rakhte hain — patli streaks jo beech se bahar ki taraf udti hain, kinaron par hi rehti hain taaki road padhne layak rahe
+- Ab ek halka 2D canvas layer (`#speedfx`, z-index 4 — 3D view ke upar, HUD ke neeche) 60 streaks draw karta hai jo centre se bahar ki taraf drift karti hain; har streak ki apni speed, lambai, motai aur phase hai (seeded, isliye pattern har session mein same)
+- Intensity top speed ke ~55% se shuru hoti hai aur 100% par poori — sheher mein dheere chalne par layer bilkul khaali rehti hai. Band level ke saath andar ki taraf badhta hai (0.98R → 0.72R) par screen ke beech tak kabhi nahi aata, isliye apex aur road saaf dikhte hain
+- Nitro par level +0.40 tak chadhta hai aur streaks ka rang thoda garam (white → warm amber) ho jaata hai — boost ka asar rang aur gati dono par padta hai
+- Pause, countdown, menu aur results par target 0 ho jaata hai aur layer ~0.3 s mein fade hoke clear ho jaati hai; koi naya three.js light/material/post-processing nahi, GPU cost zero — buffer half-resolution hai (1280×720 par 640×360) kyunki streaks waise bhi soft hain
+- `source/src/index.html` (`#speedfx` canvas), `source/src/style.css` (layer + z-index), `source/src/ui.js` (naya `FX` module), `source/src/main.js` (`FX.init()` boot par, `FX.update(dt)` loop mein); build clean (941 KB); headless test: menu load, open world 1400 physics steps — streaks 0 → 0.70 par 143 km/h, 235 lit pixels layer par, nitro warm 1.0 / level 0.40, pause par layer clear (drawn 0), menu par level ~0, circuit race 460 steps clean, 0 console/page errors
+
 ## 2026-12-15 (update 2) — rev limiter: top gear par engine redline par tikta hai, note kaanpta hai
 - Pehle top gear mein ek asli bug tha: `gearRaw % 1` ka sawtooth gear index 6 par clamp hone ke baad bhi chalta rehta tha, isliye top speed ke paas note gira aur phir chadha — jaise car beech mein hi shift kar rahi ho. Ab inside-gear position clamped index se nikalta hai (`gearRaw - (gear - 1)`), isliye 6th gear mein needle redline par hi rehti hai
 - Asli car redline se aage nahi kheenchti: ab gear 6 mein redline ke paas `P.limT` 13 Hz par bounce karta hai — rpm 0.945…1.0 ke beech kaanpta hai aur cut window (cycle ka ~38%) mein fuel pull hota hai, isliye top speed clean pin ke bajaye halke stutter par rukti hai. Throttle chhodte hi limiter 12/s se mar jaata hai

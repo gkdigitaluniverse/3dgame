@@ -72,6 +72,11 @@ html,body{
   transition:opacity .18s ease-out;
 }
 #flash.on{ opacity:1; }
+/* peripheral speed streaks — soft 2D layer over the 3D view, under the HUD */
+#speedfx{
+  position:absolute; inset:0; width:100%; height:100%;
+  pointer-events:none; z-index:4;
+}
 
 /* ---------- screens ---------- */
 .screen{
@@ -483,6 +488,7 @@ input[type=range]::-moz-range-thumb{ width:20px; height:20px; border-radius:50%;
   <canvas id="gl"></canvas>
   <div id="vignette"></div>
   <div id="flash"></div>
+  <canvas id="speedfx"></canvas>
 
   <div id="hud">
     <div class="hud-top">
@@ -4429,6 +4435,113 @@ const S = (() => {
   };
 })();
 
+/* ============================================================
+   FX — peripheral speed streaks
+   The camera FOV already opens up with speed, but that leaves the
+   edges of the frame calm. Shipped racers add a third layer on top
+   of the FOV: thin streaks that fly outward from the middle, kept
+   to the border so the road ahead stays readable, warmer under nitro.
+   ============================================================ */
+const FX = (() => {
+  const N = 60;
+  let cv = null, ctx = null, w = 0, h = 0, cx = 0, cy = 0, R = 1, rOut = 1;
+  let level = 0, warm = 0, t = 0, drawn = 0;
+
+  /* fixed layout (seeded) — the pattern is the same every session */
+  let seed = 1337;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const rays = [];
+  for (let i = 0; i < N; i++) {
+    rays.push({
+      a: (i / N) * Math.PI * 2 + (rnd() - 0.5) * 0.12,
+      sp: 0.50 + rnd() * 0.80,      // outward drift, band lengths per second
+      len: 0.07 + rnd() * 0.16,     // streak length, fraction of R
+      ph: rnd(),                    // start phase along its own path
+      wid: 0.9 + rnd() * 1.6,
+      al: 0.50 + rnd() * 0.50
+    });
+  }
+
+  function init() {
+    cv = document.getElementById('speedfx');
+    if (!cv || !cv.getContext) return;
+    ctx = cv.getContext('2d');
+    resize();
+    window.addEventListener('resize', resize);
+  }
+
+  function resize() {
+    if (!cv) return;
+    /* half-resolution buffer: the streaks are soft anyway, and a full-res
+       2D repaint every frame is the only thing here that could cost fps */
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    w = Math.max(2, Math.round((cv.clientWidth || window.innerWidth) * 0.5 * dpr));
+    h = Math.max(2, Math.round((cv.clientHeight || window.innerHeight) * 0.5 * dpr));
+    cv.width = w; cv.height = h;
+    cx = w / 2; cy = h / 2;
+    R = Math.min(cx, cy) || 1;                   // short side, so portrait works too
+    rOut = Math.sqrt(cx * cx + cy * cy) * 1.02;  // out to the corners
+    drawn = 0;
+  }
+
+  function update(dt) {
+    if (!ctx) return;
+    const P = Game.P, perf = Game.perf;
+    const racing = Game.state === 'race';
+    let target = 0;
+    if (perf && racing) {
+      const ratio = clamp(Math.abs(P.vF) / perf.maxSpeed, 0, 1.2);
+      /* a car at half speed gets no streaks at all — this only starts past
+         ~55% of top speed, so city driving never looks streaky */
+      target = clamp((ratio - 0.55) / 0.45, 0, 1);
+      if (P.nitroOn) target = Math.min(1.3, target + 0.40);
+    }
+    level = damp(level, target, target > level ? 7 : 3, dt);
+    warm = damp(warm, (racing && P.nitroOn) ? 1 : 0, 8, dt);
+
+    if (level < 0.02) {
+      if (drawn) { ctx.clearRect(0, 0, w, h); drawn = 0; }
+      return;
+    }
+    t += dt;
+    render();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, w, h);
+    drawn = 1;
+    /* the band creeps inward as speed builds but never reaches the middle
+       of the screen, so the road and the apex stay readable */
+    const rIn = (0.98 - 0.26 * level) * R;
+    const cr = 255;
+    const cg = Math.round(255 - 46 * warm);
+    const cb = Math.round(255 - 90 * warm);
+    for (let i = 0; i < N; i++) {
+      const r = rays[i];
+      const p = (r.ph + t * r.sp * (0.55 + level * 0.75)) % 1;
+      const r0 = rIn + p * (rOut - rIn);
+      const r1 = r0 + r.len * R * (0.40 + level * 1.10);
+      /* the softer curve keeps more of them readable instead of only
+         the ones caught mid-flight */
+      const a = r.al * level * Math.pow(Math.sin(Math.PI * p), 0.6) * 0.55;
+      if (a < 0.015) continue;
+      const dx = Math.cos(r.a), dy = Math.sin(r.a);
+      ctx.strokeStyle = 'rgba(' + cr + ',' + cg + ',' + cb + ',' + a.toFixed(3) + ')';
+      ctx.lineWidth = r.wid * (0.7 + level * 0.8);
+      ctx.beginPath();
+      ctx.moveTo(cx + dx * r0, cy + dy * r0);
+      ctx.lineTo(cx + dx * r1, cy + dy * r1);
+      ctx.stroke();
+    }
+  }
+
+  return {
+    init, update,
+    get level() { return level; }, get warm() { return warm; },
+    get drawn() { return drawn; }, get canvas() { return cv; }
+  };
+})();
+
 const OPEN_CARD = {
   id: 'meridian', name: 'Meridian City', sub: 'Open world · free roam',
   open: true, laps: 0, reward: 0
@@ -5374,6 +5487,7 @@ const UI = (() => {
     updateInput();
     if (Game.state === 'race' || Game.state === 'countdown') UI.hudTick();
     Game.update(dt);
+    FX.update(dt);
   }
 
   /* ---------------- boot ---------------- */
@@ -5381,6 +5495,7 @@ const UI = (() => {
     try {
       UI.init();
       Game.init($('gl'));
+      FX.init();
       Game.setQuality(S.d.quality);
       Game.setHandling(S.d.handling);
       SFX.setMuted(S.d.muted);
