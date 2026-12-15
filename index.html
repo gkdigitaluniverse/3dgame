@@ -252,6 +252,11 @@ html,body{
   font-family:var(--mono); font-size:8.5px; letter-spacing:.34em; color:var(--dim); }
 .speedo__gear{ position:absolute; left:50%; transform:translateX(-50%); bottom:12%;
   font-family:var(--mono); font-size:15px; font-weight:700; color:var(--amber); letter-spacing:.05em; }
+/* rev limiter: the dash goes red while the engine bounces off the redline */
+#spd-arc, .speedo__num, .speedo__gear{ transition:stroke .07s linear, color .07s linear, filter .07s linear, text-shadow .07s linear; }
+#spd-arc.redline{ stroke:#ff2d0f; filter:drop-shadow(0 0 9px rgba(255,60,25,.95)); }
+.speedo__num.redline{ color:#ffd9cf; text-shadow:0 0 26px rgba(255,60,25,.8); }
+.speedo__gear.redline{ color:#ff3b1f; text-shadow:0 0 12px rgba(255,60,25,.85); }
 @media (max-width:520px){ .speedo{ width:128px; height:128px; bottom:calc(var(--safe-b) + 84px); }
   .speedo__num{ font-size:30px; } }
 
@@ -3194,6 +3199,7 @@ const Game = (() => {
     lapTimes: [], lapStart: 0, raceStart: 0, raceTime: 0,
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
+    rpm: 0, limiter: 0, limT: 0,
     kerb: 0, kerbPhase: 0
   };
 
@@ -3460,6 +3466,7 @@ const Game = (() => {
 
     input.steer = 0; input.throttle = 0; input.brake = 0; input.nitro = false;
     P.gear = 0; P.shiftT = 0; P.shiftCount = 0; P.popCd = 0; P.pops = 0; P.wasThrottle = false;
+    P.rpm = 0; P.limiter = 0; P.limT = 0;
     P.load = 0;
     state = 'countdown';
     P.countdown = 3.9;
@@ -4071,7 +4078,27 @@ const Game = (() => {
     const ratio = clamp(spd / perf.maxSpeed, 0, 1.2);
     const gearRaw = ratio * 6.2;
     const gear = Math.min(6, Math.floor(gearRaw) + 1);
-    let rpm = clamp(0.18 + (gearRaw % 1) * 0.82, 0, 1);
+    /* inside-gear position is measured from the clamped gear index: the old
+       `gearRaw % 1` kept wrapping once the index stuck at 6, so the note fell
+       and climbed again while the car sat flat out in top gear */
+    const gLocal = clamp(gearRaw - (gear - 1), 0, 1);
+    let rpm = clamp(0.18 + gLocal * 0.82, 0, 1);
+
+    /* rev limiter — the engine cannot keep pulling past the redline: the note
+       bounces off it and the torque cuts in and out, so top speed arrives as a
+       hard stutter instead of a clean pin */
+    const redline = gear >= 6 && gLocal > 0.965 && spd > 4;
+    P.limiter = damp(P.limiter, redline ? 1 : 0, 12, dt);
+    if (redline) {
+      P.limT += dt * 2 * Math.PI * 13;      /* ~13 bounces a second */
+      const b = 0.5 + 0.5 * Math.sin(P.limT);
+      rpm = 0.945 + 0.055 * b;              /* needle rides the redline */
+      if (b < 0.38) {                       /* cut window: fuel pulled */
+        P.vF -= Math.sign(P.vF) * Math.min(Math.abs(P.vF), 3.4 * dt);
+      }
+    } else {
+      P.limT = 0;
+    }
 
     P.popCd = Math.max(0, P.popCd - dt);
     if (P.gear && gear !== P.gear && spd > 3) {
@@ -4096,6 +4123,7 @@ const Game = (() => {
     }
     P.wasThrottle = onThrottle;
 
+    P.rpm = rpm;
     SFX.engine(rpm, th * 0.85 + (P.nitroOn ? 0.35 : 0), ratio);
     SFX.wind(ratio);
     SFX.skid(P.slip > 0.4 ? (P.slip - 0.4) * 1.6 : 0);
@@ -4471,13 +4499,22 @@ const UI = (() => {
     g.innerHTML = html;
   }
 
-  function setSpeed(kmh, gear) {
+  let spdRed = false;
+  function setSpeed(kmh, gear, limiter = 0) {
     const t = clamp(kmh / SPD_MAX, 0, 1);
     el['spd-arc'].setAttribute('stroke-dasharray', `${(t * 405.3).toFixed(1)} 999`);
     el['spd-needle'].setAttribute('transform', `rotate(${(135 + t * 270).toFixed(1)} 100 100)`);
     const n = Math.round(kmh);
     if (el['spd-num'].textContent !== String(n)) el['spd-num'].textContent = n;
     el['spd-gear'].textContent = gear;
+    /* the dash reddens on the limiter, exactly when the engine note stutters */
+    const red = limiter > 0.45;
+    if (red !== spdRed) {
+      spdRed = red;
+      el['spd-arc'].classList.toggle('redline', red);
+      el['spd-gear'].classList.toggle('redline', red);
+      el['spd-num'].classList.toggle('redline', red);
+    }
   }
 
   /* ---------------- hud ---------------- */
@@ -4494,7 +4531,7 @@ const UI = (() => {
     /* read the same gear the engine note and the shift clack use, so the
        number on the dash changes exactly when you hear the change */
     else gear = String(clamp(P.gear || 1, 1, 6));
-    setSpeed(kmh, gear);
+    setSpeed(kmh, gear, P.limiter || 0);
 
     const nf = el['nitro-fill'];
     const pct = clamp(P.nitro / P.nitroMax, 0, 1);

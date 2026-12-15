@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-15 (update 2) — rev limiter: top gear par engine redline par tikta hai, note kaanpta hai
+- Pehle top gear mein ek asli bug tha: `gearRaw % 1` ka sawtooth gear index 6 par clamp hone ke baad bhi chalta rehta tha, isliye top speed ke paas note gira aur phir chadha — jaise car beech mein hi shift kar rahi ho. Ab inside-gear position clamped index se nikalta hai (`gearRaw - (gear - 1)`), isliye 6th gear mein needle redline par hi rehti hai
+- Asli car redline se aage nahi kheenchti: ab gear 6 mein redline ke paas `P.limT` 13 Hz par bounce karta hai — rpm 0.945…1.0 ke beech kaanpta hai aur cut window (cycle ka ~38%) mein fuel pull hota hai, isliye top speed clean pin ke bajaye halke stutter par rukti hai. Throttle chhodte hi limiter 12/s se mar jaata hai
+- Dash bhi bolta hai: limiter par speedo arc, km/h number aur gear digit laal ho jaate hain (CSS `#spd-arc.redline` + drop-shadow glow) — theek us waqt jab engine note stutter karta hai
+- Normal driving par koi asar nahi: 1–5 gear aur city speeds par rpm, shift clack aur afterfire waisa hi; naya GPU cost zero (sirf class toggle)
+- `source/src/game.js` (`P.rpm`/`P.limiter`/`P.limT`, rpm fix + limiter in `stepPlayer`), `source/src/ui.js` (`setSpeed(..., limiter)`, redline class), `source/src/style.css` (redline styles); build clean (936 KB); headless test: menu load, race 320 steps + HUD ticks, limiter pinned at 165 km/h (top speed): limiter 0.999, rpm 0.946–1.000 bounce, red dash 30/30 steps, lift-off → limiter 0, open world 300 steps, 0 console/page errors
+
 ## 2026-12-15 — headlight beam: raat mein lamps ab sadak par roshni daalte hain
 - Pehle night cars (Neo Harbour) par do real SpotLight the, par road material dark hone se unka asar flat padta tha — car ke aage tarmac bas thoda halka tha, lamp ka koi shape nahi dikhta tha. Search se yahi pattern mila: shipped racers headlight ke saath ek painted road wedge bhi rakhte hain, kyunki spotlight akela low-angle par wash out ho jaata hai
 - Ab nose se shuru hone wala ek trapezoid wedge (2.9 m chauda → 9.6 m, 25 m lamba) tarmac par additive gradient ke saath baithta hai — bumper ke paas tez, door jaate fade. Koi naya real light nahi, koi shadow cost nahi (brake pool wala hi trick)

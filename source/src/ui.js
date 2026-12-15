@@ -103,13 +103,22 @@ const UI = (() => {
     g.innerHTML = html;
   }
 
-  function setSpeed(kmh, gear) {
+  let spdRed = false;
+  function setSpeed(kmh, gear, limiter = 0) {
     const t = clamp(kmh / SPD_MAX, 0, 1);
     el['spd-arc'].setAttribute('stroke-dasharray', `${(t * 405.3).toFixed(1)} 999`);
     el['spd-needle'].setAttribute('transform', `rotate(${(135 + t * 270).toFixed(1)} 100 100)`);
     const n = Math.round(kmh);
     if (el['spd-num'].textContent !== String(n)) el['spd-num'].textContent = n;
     el['spd-gear'].textContent = gear;
+    /* the dash reddens on the limiter, exactly when the engine note stutters */
+    const red = limiter > 0.45;
+    if (red !== spdRed) {
+      spdRed = red;
+      el['spd-arc'].classList.toggle('redline', red);
+      el['spd-gear'].classList.toggle('redline', red);
+      el['spd-num'].classList.toggle('redline', red);
+    }
   }
 
   /* ---------------- hud ---------------- */
@@ -126,7 +135,7 @@ const UI = (() => {
     /* read the same gear the engine note and the shift clack use, so the
        number on the dash changes exactly when you hear the change */
     else gear = String(clamp(P.gear || 1, 1, 6));
-    setSpeed(kmh, gear);
+    setSpeed(kmh, gear, P.limiter || 0);
 
     const nf = el['nitro-fill'];
     const pct = clamp(P.nitro / P.nitroMax, 0, 1);

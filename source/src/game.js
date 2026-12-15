@@ -36,6 +36,7 @@ const Game = (() => {
     lapTimes: [], lapStart: 0, raceStart: 0, raceTime: 0,
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
+    rpm: 0, limiter: 0, limT: 0,
     kerb: 0, kerbPhase: 0
   };
 
@@ -302,6 +303,7 @@ const Game = (() => {
 
     input.steer = 0; input.throttle = 0; input.brake = 0; input.nitro = false;
     P.gear = 0; P.shiftT = 0; P.shiftCount = 0; P.popCd = 0; P.pops = 0; P.wasThrottle = false;
+    P.rpm = 0; P.limiter = 0; P.limT = 0;
     P.load = 0;
     state = 'countdown';
     P.countdown = 3.9;
@@ -913,7 +915,27 @@ const Game = (() => {
     const ratio = clamp(spd / perf.maxSpeed, 0, 1.2);
     const gearRaw = ratio * 6.2;
     const gear = Math.min(6, Math.floor(gearRaw) + 1);
-    let rpm = clamp(0.18 + (gearRaw % 1) * 0.82, 0, 1);
+    /* inside-gear position is measured from the clamped gear index: the old
+       `gearRaw % 1` kept wrapping once the index stuck at 6, so the note fell
+       and climbed again while the car sat flat out in top gear */
+    const gLocal = clamp(gearRaw - (gear - 1), 0, 1);
+    let rpm = clamp(0.18 + gLocal * 0.82, 0, 1);
+
+    /* rev limiter — the engine cannot keep pulling past the redline: the note
+       bounces off it and the torque cuts in and out, so top speed arrives as a
+       hard stutter instead of a clean pin */
+    const redline = gear >= 6 && gLocal > 0.965 && spd > 4;
+    P.limiter = damp(P.limiter, redline ? 1 : 0, 12, dt);
+    if (redline) {
+      P.limT += dt * 2 * Math.PI * 13;      /* ~13 bounces a second */
+      const b = 0.5 + 0.5 * Math.sin(P.limT);
+      rpm = 0.945 + 0.055 * b;              /* needle rides the redline */
+      if (b < 0.38) {                       /* cut window: fuel pulled */
+        P.vF -= Math.sign(P.vF) * Math.min(Math.abs(P.vF), 3.4 * dt);
+      }
+    } else {
+      P.limT = 0;
+    }
 
     P.popCd = Math.max(0, P.popCd - dt);
     if (P.gear && gear !== P.gear && spd > 3) {
@@ -938,6 +960,7 @@ const Game = (() => {
     }
     P.wasThrottle = onThrottle;
 
+    P.rpm = rpm;
     SFX.engine(rpm, th * 0.85 + (P.nitroOn ? 0.35 : 0), ratio);
     SFX.wind(ratio);
     SFX.skid(P.slip > 0.4 ? (P.slip - 0.4) * 1.6 : 0);
