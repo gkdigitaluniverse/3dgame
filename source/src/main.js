@@ -185,6 +185,8 @@
     UI.hud(true);
     UI.garageId = null;
     Game.startRace(S.d.selTrack, S.d.selCar, currentMode);
+    /* the best-lap reference of this circuit, if one was ever recorded */
+    Game.setSplits((S.d.splits && S.d.splits[S.d.selTrack]) || null);
     UI.buildMinimap();
     UI.applyControls();
     UI.message('', null, 1);
@@ -302,6 +304,16 @@
       const def = Game.track.def;
       if (lap <= def.laps) UI.message('LAP ' + lap, fmtTime(t), 1100);
       if (lap === def.laps) UI.toast('FINAL LAP');
+      /* a new best lap becomes the delta reference and survives a reload */
+      const sp = Game.splits;
+      if (sp) {
+        const store = S.d.splits || (S.d.splits = {});
+        const cur = store[sp.track];
+        if (!cur || !(cur.t > 0) || sp.lapT < cur.t) {
+          store[sp.track] = { t: sp.lapT, s: sp.s };
+          S.commit();
+        }
+      }
     };
     Game.hooks.onCoin = n => { if (n % 10 === 0) UI.toast('+' + n + ' COINS'); };
     Game.hooks.onGate = (n, total) => {

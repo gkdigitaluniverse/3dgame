@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-17 — lap delta: HUD batata hai aap apne best lap se kitna aage/pichhe ho
+- Pehle lap ka waqt sirf ek chadhta clock tha (`hud-time`) — behtar ya kharab chalne ka pata sirf lap poora hone par chalta tha. Search se yahi pattern mila: shipped racers (aur browser-based sims) lap ke andar ek live delta dikhate hain, jo best lap ke usi point se compare karta hai
+- Ab har lap ko centreline ke 48 barabar hisson par sample kiya jaata hai (~20 m ka gap) aur jo lap best nikle uska split array reference ban jaata hai. Delta har frame current clock se best lap ke **isi s** par interpolate kiye gaye time ka farq hai — checkpoint khatam hone ka intezaar nahi
+- Naya HUD chip `Δ BEST` (TIME ke neeche): upar ho to green `−0.42`, pichhe ho to laal `+0.40`, bilkul barabar ho to `0.00`; open world mein `—`. Formatting tabular-nums, isliye number hilta nahi
+- Lap 1 (grid se, line se 6 m peeche) kabhi reference nahi banti — warna chhoti lap hamesha "best" dikhti; par saved reference ho to lap 1 par bhi delta chalta hai. Naya best lap `localStorage` mein track ke hisaab se save hota hai (`S.d.splits`), isliye reload/restart ke baad bhi aap apne pichhle best se ladte ho
+- Har track ka apna reference: race start par clear hota hai aur saved split set se dobara load; open world par object banta hi nahi. Koi GPU cost nahi — sirf 48 floats aur ek text node update
+- `source/src/game.js` (SPLIT_N, `setSplits`/`splits`, split recorder + interpolated delta in `stepPlayer`), `source/src/ui.js` (`hud-delta`), `source/src/main.js` (save/restore), `source/src/index.html` + `style.css` (chip + tones); build clean (945 KB); headless test: menu load, coast race 260 steps with rendering (max 86 km/h, 0 errors), split walk — lap 2 par 48/48 splits, best lap 433 ms store + save, lap 3 par delta `−0.00` (flat), tez chalao to `−0.13` (green `up`), dheema chalao to `+0.40` (red `down`), restart par reference clear + saved best load + lap 1 delta `+0.33`, open world par `—` aur deltaOn false, 0 console/page errors
+
 ## 2026-12-16 — speed streaks: tez chalne par screen ke kinare se lines udti hain
 - Pehle speed ka sirf ek visual cue tha — camera ka FOV khulta tha (60° → 74°), par frame ke kinare bilkul shaant rehte the. Search se yahi pattern mila: shipped racers FOV ke upar ek teesri layer rakhte hain — patli streaks jo beech se bahar ki taraf udti hain, kinaron par hi rehti hain taaki road padhne layak rahe
 - Ab ek halka 2D canvas layer (`#speedfx`, z-index 4 — 3D view ke upar, HUD ke neeche) 60 streaks draw karta hai jo centre se bahar ki taraf drift karti hain; har streak ki apni speed, lambai, motai aur phase hai (seeded, isliye pattern har session mein same)

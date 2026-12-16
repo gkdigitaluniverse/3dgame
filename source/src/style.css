@@ -212,6 +212,10 @@ html,body{
 }
 .chip small{ font-size:8px; color:var(--dim); letter-spacing:.16em; font-weight:500; }
 .chip--coin{ color:var(--amber); }
+.chip--delta span{ font-variant-numeric:tabular-nums; }
+.chip--delta span[data-tone="up"]{ color:var(--green); text-shadow:0 0 14px rgba(61,220,132,.35); }
+.chip--delta span[data-tone="down"]{ color:var(--red); text-shadow:0 0 14px rgba(255,59,48,.3); }
+.chip--delta span[data-tone="flat"]{ color:var(--dim); }
 .chip i.coin{ width:11px; height:11px; border-radius:50%; display:inline-block;
   background:radial-gradient(circle at 35% 30%, #fff3c4, var(--amber) 60%, #a06a00); }
 .hud-top__left, .hud-top__right{ display:flex; flex-direction:column; gap:6px; }

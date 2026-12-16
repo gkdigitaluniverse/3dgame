@@ -23,6 +23,30 @@ const Game = (() => {
   let mode = 'race';
   let timeScale = 1;
 
+  /* ---- lap delta ----
+     A lap is sampled at SPLIT_N equally spaced points along the centreline.
+     The samples of your best lap become the reference, so the HUD can say
+     "you are 0.34 s up" at the exact point you are standing, not just when
+     the lap ends. 48 points on a ~1 km lap is one every ~20 m. */
+  const SPLIT_N = 48;
+  let splitBest = null;         // Float32Array(SPLIT_N), -1 = not sampled
+  let splitBestTrack = null, bestLapT = 0;
+
+  function clearSplits() {
+    splitBest = null; splitBestTrack = null; bestLapT = 0;
+  }
+
+  function setSplits(rec) {
+    if (!rec || !Array.isArray(rec.s) || rec.s.length !== SPLIT_N || !(rec.t > 0)) { clearSplits(); return; }
+    const arr = new Float32Array(SPLIT_N);
+    for (let k = 0; k < SPLIT_N; k++) {
+      const v = rec.s[k];
+      if (!isFinite(v) || v < 0) { clearSplits(); return; }
+      arr[k] = v;
+    }
+    splitBest = arr; splitBestTrack = trackDef ? trackDef.id : null; bestLapT = rec.t;
+  }
+
   const pr = {};                // projection scratch
   const tmpV = new THREE.Vector3();
 
@@ -37,7 +61,9 @@ const Game = (() => {
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
     rpm: 0, limiter: 0, limT: 0,
-    kerb: 0, kerbPhase: 0
+    kerb: 0, kerbPhase: 0,
+    splitT: null, splitI: -1, splitOn: false, splitFromLine: false,
+    delta: 0, deltaOn: false
   };
 
   const input = { steer: 0, throttle: 0, brake: 0, nitro: false, handbrake: false };
@@ -193,6 +219,8 @@ const Game = (() => {
 
   function startRace(trackId, carId, md) {
     mode = md || 'race';
+    /* the reference belongs to one circuit — main.js re-loads the saved one */
+    clearSplits();
     const def = TRACK_DEFS.find(t => t.id === trackId) || TRACK_DEFS[0];
     trackDef = def;
     playerSpec = CAR_BY_ID[carId] || CAR_SPECS[0];
@@ -276,6 +304,9 @@ const Game = (() => {
     P.offroad = false; P.slip = 0; P.shake = 0; P.boostVis = 0;
     P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.kerb = 0; P.kerbPhase = 0;
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
+    P.splitT = new Float32Array(SPLIT_N); P.splitT.fill(-1); P.splitT[0] = 0;
+    P.splitI = 0; P.splitOn = true; P.splitFromLine = false;
+    P.delta = 0; P.deltaOn = false;
     P.coinsRun = 0; P.topSpeed = 0; P.drifts = 0; P.crashCd = 0;
     P.racers = 1 + (rivalPool ? rivalPool.count : 0);
     resetSkidTrail();
@@ -730,12 +761,50 @@ const Game = (() => {
         P.lapCd = 5;
         const t = P.raceTime - P.lapStart;
         P.lapTimes.push(t);
+        /* the finished lap can become the reference only if it was sampled
+           from the line — lap 1 starts 6 m behind it, so it never qualifies */
+        if (P.splitOn && P.splitT && P.splitFromLine) {
+          let full = true;
+          for (let k = 0; k < SPLIT_N; k++) if (P.splitT[k] < 0) { full = false; break; }
+          if (full && (!splitBest || t < bestLapT)) {
+            splitBest = Float32Array.from(P.splitT);
+            splitBestTrack = trackDef ? trackDef.id : null;
+            bestLapT = t;
+          }
+        }
         P.lapStart = P.raceTime;
+        /* start sampling the next lap from the line */
+        P.splitT.fill(-1);
+        P.splitT[0] = 0; P.splitI = 0; P.splitOn = true; P.splitFromLine = true;
+        P.delta = 0; P.deltaOn = false;
         if (hooks.onLap) hooks.onLap(P.lap, t);
         if (mode === 'race' && P.lap > trackDef.laps) { finish(); return; }
       }
       P.lastS = s;
       P.dist = (P.lap - 1) * track.length + s;
+
+      /* ---- lap delta ----
+         fill every split we passed since the last step, then compare the
+         running lap clock against the best lap interpolated at this exact s */
+      if (P.splitOn && P.splitT) {
+        const frac = s / track.length * SPLIT_N;
+        const si = Math.min(SPLIT_N - 1, Math.max(0, Math.floor(frac)));
+        const tNow = P.raceTime - P.lapStart;
+        if (si > P.splitI) {
+          for (let k = P.splitI + 1; k <= si; k++) P.splitT[k] = tNow;
+          P.splitI = si;
+        }
+        if (splitBest && splitBestTrack === trackDef.id) {
+          const f = Math.min(SPLIT_N - 1.0001, frac);
+          const i0 = Math.max(0, Math.floor(f));
+          const i1 = Math.min(SPLIT_N - 1, i0 + 1);
+          const a = splitBest[i0], b = splitBest[i1];
+          if (a >= 0 && b >= 0) {
+            P.delta = tNow - (a + (b - a) * (f - i0));
+            P.deltaOn = true;
+          } else { P.deltaOn = false; }
+        } else { P.deltaOn = false; }
+      } else { P.deltaOn = false; }
 
       /* ---- kerb ----
          track.js lays the rumble strips from halfW to halfW+0.9, and the
@@ -1225,6 +1294,11 @@ const Game = (() => {
     get rivals() { return rivalPool ? rivalPool.list : null; },
     get track() { return track; }, get perf() { return perf; }, get mode() { return mode; },
     get car() { return carGroup; }, get brakePool() { return brakePool; },
+    setSplits,
+    get splits() {
+      if (!splitBest || !splitBestTrack) return null;
+      return { track: splitBestTrack, lapT: bestLapT, s: Array.from(splitBest) };
+    },
     get headPool() { return headPool; },
     get camMode() { return camMode; }
   };

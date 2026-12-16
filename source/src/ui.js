@@ -157,7 +157,7 @@ const UI = (() => {
       'menu-coins', 'menu-topspeed', 'menu-car', 'menu-track', 'garage-coins', 'm-race-hint',
       'car-name', 'car-cls', 'car-blurb', 'btn-car', 'car-strip', 'track-list',
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
-      'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'nitro-fill',
+      'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'nitro-fill',
       'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
@@ -270,6 +270,21 @@ const UI = (() => {
 
     const t = fmtTime(P.raceTime);
     if (el['hud-time'].textContent !== t) el['hud-time'].textContent = t;
+
+    /* live delta against the best lap at this same point of the circuit —
+       green when you are up on it, red when you are losing time */
+    if (el['hud-delta']) {
+      let dTxt = '—', dCls = 'flat';
+      if (!isOpen && P.deltaOn) {
+        /* P.delta is milliseconds, like every other race clock here */
+        const d = P.delta / 1000;
+        const abs = Math.abs(d);
+        dTxt = abs < 0.005 ? '0.00' : (d < 0 ? '−' : '+') + abs.toFixed(abs < 10 ? 2 : 1);
+        dCls = abs < 0.02 ? 'flat' : (d < 0 ? 'up' : 'down');
+      }
+      if (el['hud-delta'].textContent !== dTxt) el['hud-delta'].textContent = dTxt;
+      if (el['hud-delta'].dataset.tone !== dCls) el['hud-delta'].dataset.tone = dCls;
+    }
     const cTxt = String(P.coinsRun);
     if (el['hud-coins'].textContent !== cTxt) el['hud-coins'].textContent = cTxt;
 
