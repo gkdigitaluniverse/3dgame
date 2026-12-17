@@ -243,13 +243,29 @@ html,body{
   font-family:var(--mono); font-size:8.5px; letter-spacing:.34em; color:var(--dim); }
 .speedo__gear{ position:absolute; left:50%; transform:translateX(-50%); bottom:12%;
   font-family:var(--mono); font-size:15px; font-weight:700; color:var(--amber); letter-spacing:.05em; }
+/* shift lights: rpm ladder above the speed number — green, then amber, then
+   the red pair blinks at the shift point, so you hear and see the same thing */
+.shift{ position:absolute; left:50%; transform:translateX(-50%); bottom:calc(100% + 5px);
+  display:flex; gap:3px; align-items:center; }
+.shift i{ display:block; width:4px; height:7px; border-radius:1.5px;
+  background:rgba(255,255,255,.10);
+  transition:background .06s linear, box-shadow .06s linear, opacity .06s linear; }
+.shift i.on[data-c="g"]{ background:#3ee06a; box-shadow:0 0 6px rgba(62,224,106,.85); }
+.shift i.on[data-c="a"]{ background:#ffb31f; box-shadow:0 0 6px rgba(255,179,31,.9); }
+.shift i.on[data-c="r"]{ background:#ff3b1f; box-shadow:0 0 8px rgba(255,59,31,.95); }
+.shift.dim i{ opacity:.28; }
+.shift.flash i.on[data-c="r"]{ animation:slFlash .14s steps(1,end) infinite; }
+@keyframes slFlash{ 50%{ opacity:.12; } }
+@media (prefers-reduced-motion:reduce){ .shift.flash i.on[data-c="r"]{ animation:none; opacity:1; } }
 /* rev limiter: the dash goes red while the engine bounces off the redline */
 #spd-arc, .speedo__num, .speedo__gear{ transition:stroke .07s linear, color .07s linear, filter .07s linear, text-shadow .07s linear; }
 #spd-arc.redline{ stroke:#ff2d0f; filter:drop-shadow(0 0 9px rgba(255,60,25,.95)); }
 .speedo__num.redline{ color:#ffd9cf; text-shadow:0 0 26px rgba(255,60,25,.8); }
 .speedo__gear.redline{ color:#ff3b1f; text-shadow:0 0 12px rgba(255,60,25,.85); }
 @media (max-width:520px){ .speedo{ width:128px; height:128px; bottom:calc(var(--safe-b) + 84px); }
-  .speedo__num{ font-size:30px; } }
+  .speedo__num{ font-size:30px; }
+  .shift{ gap:2px; }
+  .shift i{ width:3px; height:5px; } }
 
 /* nitro */
 .nitro{

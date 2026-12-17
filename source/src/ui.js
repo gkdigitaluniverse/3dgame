@@ -157,7 +157,7 @@ const UI = (() => {
       'menu-coins', 'menu-topspeed', 'menu-car', 'menu-track', 'garage-coins', 'm-race-hint',
       'car-name', 'car-cls', 'car-blurb', 'btn-car', 'car-strip', 'track-list',
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
-      'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'nitro-fill',
+      'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'spd-shift', 'nitro-fill',
       'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
@@ -167,6 +167,7 @@ const UI = (() => {
     ].forEach(k => el[k] = $(k));
 
     buildSpeedoTicks();
+    buildShiftLights();
     buildTrackCards();
     buildCarStrip();
     refreshMenu();
@@ -210,6 +211,41 @@ const UI = (() => {
     g.innerHTML = html;
   }
 
+  /* ---------------- shift lights ---------------- */
+  /* ten LEDs above the speed number that fill with rpm: green, then amber,
+     then the red pair, which blinks once you are at the shift point. Same rpm
+     the engine note and the shift clack read, so ear and eye agree. */
+  const SL_N = 10;
+  let slEls = null, slLit = -1, slFlash = false, slDim = false;
+  function buildShiftLights() {
+    const box = el['spd-shift'];
+    if (!box) return;
+    let html = '';
+    for (let i = 0; i < SL_N; i++) {
+      const c = i < 6 ? 'g' : (i < 8 ? 'a' : 'r');
+      html += `<i data-c="${c}"></i>`;
+    }
+    box.innerHTML = html;
+    slEls = box.querySelectorAll('i');
+  }
+  function setShiftLights(rpm, limiter, shifting) {
+    if (!slEls || !el['spd-shift']) return;
+    const r = clamp(rpm || 0, 0, 1);
+    /* the bottom third of the rev range stays dark so the ladder is not
+       flickering at idle — above that it fills, and it is full just before
+       the box shifts (the shift happens around 0.97 of the range) */
+    const f = clamp((r - 0.30) / 0.67, 0, 1);
+    const lit = Math.round(f * SL_N);
+    if (lit !== slLit) {
+      slLit = lit;
+      for (let i = 0; i < SL_N; i++) slEls[i].classList.toggle('on', i < lit);
+    }
+    const flash = !shifting && (limiter > 0.35 || r > 0.92);
+    if (flash !== slFlash) { slFlash = flash; el['spd-shift'].classList.toggle('flash', flash); }
+    const dim = !!shifting;              /* torque cut: the ladder drops out */
+    if (dim !== slDim) { slDim = dim; el['spd-shift'].classList.toggle('dim', dim); }
+  }
+
   let spdRed = false;
   function setSpeed(kmh, gear, limiter = 0) {
     const t = clamp(kmh / SPD_MAX, 0, 1);
@@ -243,6 +279,7 @@ const UI = (() => {
        number on the dash changes exactly when you hear the change */
     else gear = String(clamp(P.gear || 1, 1, 6));
     setSpeed(kmh, gear, P.limiter || 0);
+    setShiftLights(P.rpm || 0, P.limiter || 0, (P.shiftT || 0) > 0);
 
     const nf = el['nitro-fill'];
     const pct = clamp(P.nitro / P.nitroMax, 0, 1);

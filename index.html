@@ -261,13 +261,29 @@ html,body{
   font-family:var(--mono); font-size:8.5px; letter-spacing:.34em; color:var(--dim); }
 .speedo__gear{ position:absolute; left:50%; transform:translateX(-50%); bottom:12%;
   font-family:var(--mono); font-size:15px; font-weight:700; color:var(--amber); letter-spacing:.05em; }
+/* shift lights: rpm ladder above the speed number — green, then amber, then
+   the red pair blinks at the shift point, so you hear and see the same thing */
+.shift{ position:absolute; left:50%; transform:translateX(-50%); bottom:calc(100% + 5px);
+  display:flex; gap:3px; align-items:center; }
+.shift i{ display:block; width:4px; height:7px; border-radius:1.5px;
+  background:rgba(255,255,255,.10);
+  transition:background .06s linear, box-shadow .06s linear, opacity .06s linear; }
+.shift i.on[data-c="g"]{ background:#3ee06a; box-shadow:0 0 6px rgba(62,224,106,.85); }
+.shift i.on[data-c="a"]{ background:#ffb31f; box-shadow:0 0 6px rgba(255,179,31,.9); }
+.shift i.on[data-c="r"]{ background:#ff3b1f; box-shadow:0 0 8px rgba(255,59,31,.95); }
+.shift.dim i{ opacity:.28; }
+.shift.flash i.on[data-c="r"]{ animation:slFlash .14s steps(1,end) infinite; }
+@keyframes slFlash{ 50%{ opacity:.12; } }
+@media (prefers-reduced-motion:reduce){ .shift.flash i.on[data-c="r"]{ animation:none; opacity:1; } }
 /* rev limiter: the dash goes red while the engine bounces off the redline */
 #spd-arc, .speedo__num, .speedo__gear{ transition:stroke .07s linear, color .07s linear, filter .07s linear, text-shadow .07s linear; }
 #spd-arc.redline{ stroke:#ff2d0f; filter:drop-shadow(0 0 9px rgba(255,60,25,.95)); }
 .speedo__num.redline{ color:#ffd9cf; text-shadow:0 0 26px rgba(255,60,25,.8); }
 .speedo__gear.redline{ color:#ff3b1f; text-shadow:0 0 12px rgba(255,60,25,.85); }
 @media (max-width:520px){ .speedo{ width:128px; height:128px; bottom:calc(var(--safe-b) + 84px); }
-  .speedo__num{ font-size:30px; } }
+  .speedo__num{ font-size:30px; }
+  .shift{ gap:2px; }
+  .shift i{ width:3px; height:5px; } }
 
 /* nitro */
 .nitro{
@@ -530,6 +546,7 @@ input[type=range]::-moz-range-thumb{ width:20px; height:20px; border-radius:50%;
         <line id="spd-needle" x1="100" y1="46" x2="100" y2="24" stroke="#ff5a1f" stroke-width="4"
               stroke-linecap="round" transform="rotate(135 100 100)"/>
       </svg>
+      <div class="shift" id="spd-shift" aria-hidden="true"></div>
       <div class="speedo__num" id="spd-num">0</div>
       <div class="speedo__unit">KM / H</div>
       <div class="speedo__gear" id="spd-gear">1</div>
@@ -4638,7 +4655,7 @@ const UI = (() => {
       'menu-coins', 'menu-topspeed', 'menu-car', 'menu-track', 'garage-coins', 'm-race-hint',
       'car-name', 'car-cls', 'car-blurb', 'btn-car', 'car-strip', 'track-list',
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
-      'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'nitro-fill',
+      'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'spd-shift', 'nitro-fill',
       'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
@@ -4648,6 +4665,7 @@ const UI = (() => {
     ].forEach(k => el[k] = $(k));
 
     buildSpeedoTicks();
+    buildShiftLights();
     buildTrackCards();
     buildCarStrip();
     refreshMenu();
@@ -4691,6 +4709,41 @@ const UI = (() => {
     g.innerHTML = html;
   }
 
+  /* ---------------- shift lights ---------------- */
+  /* ten LEDs above the speed number that fill with rpm: green, then amber,
+     then the red pair, which blinks once you are at the shift point. Same rpm
+     the engine note and the shift clack read, so ear and eye agree. */
+  const SL_N = 10;
+  let slEls = null, slLit = -1, slFlash = false, slDim = false;
+  function buildShiftLights() {
+    const box = el['spd-shift'];
+    if (!box) return;
+    let html = '';
+    for (let i = 0; i < SL_N; i++) {
+      const c = i < 6 ? 'g' : (i < 8 ? 'a' : 'r');
+      html += `<i data-c="${c}"></i>`;
+    }
+    box.innerHTML = html;
+    slEls = box.querySelectorAll('i');
+  }
+  function setShiftLights(rpm, limiter, shifting) {
+    if (!slEls || !el['spd-shift']) return;
+    const r = clamp(rpm || 0, 0, 1);
+    /* the bottom third of the rev range stays dark so the ladder is not
+       flickering at idle — above that it fills, and it is full just before
+       the box shifts (the shift happens around 0.97 of the range) */
+    const f = clamp((r - 0.30) / 0.67, 0, 1);
+    const lit = Math.round(f * SL_N);
+    if (lit !== slLit) {
+      slLit = lit;
+      for (let i = 0; i < SL_N; i++) slEls[i].classList.toggle('on', i < lit);
+    }
+    const flash = !shifting && (limiter > 0.35 || r > 0.92);
+    if (flash !== slFlash) { slFlash = flash; el['spd-shift'].classList.toggle('flash', flash); }
+    const dim = !!shifting;              /* torque cut: the ladder drops out */
+    if (dim !== slDim) { slDim = dim; el['spd-shift'].classList.toggle('dim', dim); }
+  }
+
   let spdRed = false;
   function setSpeed(kmh, gear, limiter = 0) {
     const t = clamp(kmh / SPD_MAX, 0, 1);
@@ -4724,6 +4777,7 @@ const UI = (() => {
        number on the dash changes exactly when you hear the change */
     else gear = String(clamp(P.gear || 1, 1, 6));
     setSpeed(kmh, gear, P.limiter || 0);
+    setShiftLights(P.rpm || 0, P.limiter || 0, (P.shiftT || 0) > 0);
 
     const nf = el['nitro-fill'];
     const pct = clamp(P.nitro / P.nitroMax, 0, 1);

@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-17 (update 2) — shift lights: speedo ke upar rpm ladder, shift point par laal LED blink
+- Dash par speed aur gear the, par rpm ka koi visual nahi tha — upshift ka pata sirf engine note sun kar chalta tha. Search se yahi pattern mila: shipped browser racers (aur real clusters) mein shift lights standard hain — green se amber se laal, aur shift se pehle blink
+- Ab speedo ke thik upar 10 chhote LED ki ek strip hai: pehle 6 green, phir 2 amber, aakhri 2 laal. Rev range ke neeche wala teehai (0.30 tak) andhera rehta hai, isliye idle par kuch nahi hilta — uske upar ladder bharta hai, aur shift point (~0.92) par laal jodi 7 Hz par blink karti hai
+- Lights wahi `P.rpm` padhti hain jo engine note aur shift clack padhte hain, isliye kaan aur aankh ek hi waqt par shift maangte hain. Gear badalte waqt (torque cut, `P.shiftT`) ladder 0.28 opacity par dim ho jaati hai — asli dash ki tarah blink band, phir dobara bharta hai
+- Rev limiter par (top gear) ladder poori bharti hai aur blink karti rehti hai, exactly jab arc laal hota hai. Sirf 10 DOM nodes, class sirf tab badalti hai jab count badle — koi per-frame layout kaam nahi
+- `prefers-reduced-motion` par blink ki jagah steady glow; chhoti screen (≤520 px) par LED 3×5 px ho jaate hain. Strip dial ke bahar rakhi, isliye 160/200/240 ke tick labels ke saath overlap nahi hota
+- `source/src/ui.js` (`SL_N`, `buildShiftLights`/`setShiftLights`, `hudTick` se call), `source/src/index.html` (`#spd-shift`), `source/src/style.css` (LED colours, dim, flash, responsive); build clean (948 KB); headless test: menu load, race start, **1136 physics steps** bina exception ke (max 86 km/h, gears 1→4, LEDs 0→10 bharte hue, shift par dim, shift point par blink, 0 console/page errors); final build par dobara 854 steps, 0 errors
+
 ## 2026-12-17 — lap delta: HUD batata hai aap apne best lap se kitna aage/pichhe ho
 - Pehle lap ka waqt sirf ek chadhta clock tha (`hud-time`) — behtar ya kharab chalne ka pata sirf lap poora hone par chalta tha. Search se yahi pattern mila: shipped racers (aur browser-based sims) lap ke andar ek live delta dikhate hain, jo best lap ke usi point se compare karta hai
 - Ab har lap ko centreline ke 48 barabar hisson par sample kiya jaata hai (~20 m ka gap) aur jo lap best nikle uska split array reference ban jaata hai. Delta har frame current clock se best lap ke **isi s** par interpolate kiye gaye time ka farq hai — checkpoint khatam hone ka intezaar nahi
