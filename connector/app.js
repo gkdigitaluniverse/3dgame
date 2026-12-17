@@ -119,8 +119,8 @@ const FRIENDLY = {
   elevenlabs: { title: "ElevenLabs", blurb: "Generate voiceovers with eleven_v4.", cta: "+ Connect Account" },
   composio: { title: "Composio", blurb: "Buffer, Instagram and Facebook through one key.", cta: "+ Connect Composio" },
   github: { title: "GitHub Releases", blurb: "Host large MP4 files with a public URL.", cta: "+ Add Token" },
-  facebook: { title: "Facebook Page", blurb: "Publish videos and posts to your Facebook Page.", cta: "+ Connect Facebook" },
-  instagram: { title: "Instagram", blurb: "Reels, posts and stories on your Instagram Business account.", cta: "+ Connect Instagram" },
+  facebook: { title: "Facebook Page", blurb: "Publish videos and posts to your Facebook Page.", cta: "+ Add Facebook Page" },
+  instagram: { title: "Instagram", blurb: "Reels, posts and stories on your Instagram Business account.", cta: "+ Add Instagram" },
   threads: { title: "Threads", blurb: "Publish posts to your Threads profile.", cta: "+ Connect Threads" },
   "google-drive": { title: "Google Drive", blurb: "Read, upload and manage your Drive files.", cta: "+ Connect Drive" },
 };
@@ -242,6 +242,12 @@ window.connectNewAccount = async (connectorId, authType, slug) => {
   if (slug === "youtube") return startOAuth(connectorId, "YouTube channel");
   if (slug === "elevenlabs") return startOAuth(connectorId, "ElevenLabs account");
   if (slug === "facebook") return startOAuth(connectorId, "Facebook Page");
+  if (slug === "instagram") {
+    // Instagram comes through the Facebook Page flow — reuse that connector.
+    const { data: fb } = await sb.from("connectors").select("id").eq("slug", "facebook").limit(1).maybeSingle();
+    if (fb && fb.id) return startOAuth(fb.id, "Instagram via Facebook Page");
+    return alert("Connect the Facebook Page first.");
+  }
   if (slug === "threads") return startOAuth(connectorId, "Threads");
   if (slug === "google-drive") return startOAuth(connectorId, "Google Drive");
 
