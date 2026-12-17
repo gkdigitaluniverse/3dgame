@@ -119,7 +119,8 @@ const FRIENDLY = {
   elevenlabs: { title: "ElevenLabs", blurb: "Generate voiceovers with eleven_v4.", cta: "+ Connect Account" },
   composio: { title: "Composio", blurb: "Buffer, Instagram and Facebook through one key.", cta: "+ Connect Composio" },
   github: { title: "GitHub Releases", blurb: "Host large MP4 files with a public URL.", cta: "+ Add Token" },
-  facebook: { title: "Facebook Page + Instagram", blurb: "Connect your Page once — Instagram Business account comes with it.", cta: "+ Connect Facebook" },
+  facebook: { title: "Facebook Page", blurb: "Publish videos and posts to your Facebook Page.", cta: "+ Connect Facebook" },
+  instagram: { title: "Instagram", blurb: "Reels, posts and stories on your Instagram Business account.", cta: "+ Connect Instagram" },
   threads: { title: "Threads", blurb: "Publish posts to your Threads profile.", cta: "+ Connect Threads" },
   "google-drive": { title: "Google Drive", blurb: "Read, upload and manage your Drive files.", cta: "+ Connect Drive" },
 };
@@ -161,6 +162,14 @@ async function loadDashboard() {
             <span class="badge ${a.status === "active" ? "badge-ok" : "badge-off"}">${esc(a.status)}</span>
           </span>
           <button class="btn danger sm" onclick="deleteAccount('${a.id}')">Remove</button>
+          ${((a.extra_config && a.extra_config.pages) || []).filter((p) => p.instagram_username).map((p) => `
+          <div class="account-pill ig-pill">
+            <span>
+              ${p.avatar ? `<img class="acct-avatar" src="${esc(p.avatar)}" alt="" loading="lazy" onerror="this.style.display='none'">` : `<span class="acct-avatar ph">I</span>`}
+              <strong>@${esc(p.instagram_username)}</strong>
+              <span class="badge badge-ok">instagram</span>
+            </span>
+          </div>`).join("")}
         </div>`;
         }).join("")
       : '<p class="muted">Not connected yet.</p>';
