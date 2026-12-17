@@ -134,6 +134,7 @@ async function loadDashboard() {
   const { data: connectors } = await sb
     .from("connectors")
     .select("*, connected_accounts(*)")
+    .eq("is_active", true)
     .order("created_at", { ascending: true });
 
   const list = $("connectorsList");
