@@ -718,3 +718,24 @@ input::placeholder, textarea::placeholder { color: #5d6a8c; }
   .reveal { opacity: 1; transform: none; }
   #gl { display: none; }
 }
+
+/* ---------- account avatar + mobile polish ---------- */
+.acct-avatar {
+  width: 26px; height: 26px; border-radius: 50%;
+  object-fit: cover; background: rgba(255,255,255,.08);
+  border: 1px solid var(--stroke); flex: 0 0 auto;
+}
+.acct-avatar.ph {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: #cfd8ea;
+}
+@media (max-width: 640px) {
+  .connector-item { padding: 14px; }
+  .connector-head { flex-direction: column; align-items: stretch; gap: 12px; }
+  .connector-head .row { width: 100%; }
+  .connector-head .row .btn { flex: 1 1 auto; }
+  .connector-title h3 { font-size: 16px; }
+  .connector-title p { font-size: 13px; }
+  .account-pill { flex-wrap: wrap; gap: 8px; }
+  .account-pill .btn { width: 100%; }
+}

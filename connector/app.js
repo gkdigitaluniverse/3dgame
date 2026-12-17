@@ -119,6 +119,9 @@ const FRIENDLY = {
   elevenlabs: { title: "ElevenLabs", blurb: "Generate voiceovers with eleven_v4.", cta: "+ Connect Account" },
   composio: { title: "Composio", blurb: "Buffer, Instagram and Facebook through one key.", cta: "+ Connect Composio" },
   github: { title: "GitHub Releases", blurb: "Host large MP4 files with a public URL.", cta: "+ Add Token" },
+  facebook: { title: "Facebook Page + Instagram", blurb: "Connect your Page once — Instagram Business account comes with it.", cta: "+ Connect Facebook" },
+  threads: { title: "Threads", blurb: "Publish posts to your Threads profile.", cta: "+ Connect Threads" },
+  "google-drive": { title: "Google Drive", blurb: "Read, upload and manage your Drive files.", cta: "+ Connect Drive" },
 };
 
 window.copyField = (id) => {
@@ -148,11 +151,18 @@ async function loadDashboard() {
     const active = accs.some((a) => a.status === "active");
 
     const accHtml = accs.length
-      ? accs.map((a) => `
+      ? accs.map((a) => {
+          const av = (a.extra_config && a.extra_config.avatar) || "";
+          return `
         <div class="account-pill">
-          <span><strong>${esc(a.account_label)}</strong><span class="badge ${a.status === "active" ? "badge-ok" : "badge-off"}">${esc(a.status)}</span></span>
+          <span>
+            ${av ? `<img class="acct-avatar" src="${esc(av)}" alt="" loading="lazy" onerror="this.style.display='none'">` : `<span class="acct-avatar ph">${esc((a.account_label || "?").trim().charAt(0).toUpperCase())}</span>`}
+            <strong>${esc(a.account_label)}</strong>
+            <span class="badge ${a.status === "active" ? "badge-ok" : "badge-off"}">${esc(a.status)}</span>
+          </span>
           <button class="btn danger sm" onclick="deleteAccount('${a.id}')">Remove</button>
-        </div>`).join("")
+        </div>`;
+        }).join("")
       : '<p class="muted">Not connected yet.</p>';
 
     const div = document.createElement("div");
@@ -222,6 +232,9 @@ window.connectNewAccount = async (connectorId, authType, slug) => {
   // one-click providers
   if (slug === "youtube") return startOAuth(connectorId, "YouTube channel");
   if (slug === "elevenlabs") return startOAuth(connectorId, "ElevenLabs account");
+  if (slug === "facebook") return startOAuth(connectorId, "Facebook Page");
+  if (slug === "threads") return startOAuth(connectorId, "Threads");
+  if (slug === "google-drive") return startOAuth(connectorId, "Google Drive");
 
   if (slug === "composio") {
     const label = prompt("Account label (e.g. main-composio):");
