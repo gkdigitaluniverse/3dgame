@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-18 — cockpit view: haath mein steering wheel (right-hand drive)
+- Cockpit camera (camMode 1) se sirf bonnet aur road dikh raha tha — koi wheel nahi. Shipped browser racers mein yahi ek cheez sabse zyada "car ke andar baitha hoon" ka feel deti hai, isliye wheel add kiya: leather rim, machined accent ring (car ke accent colour mein), do spoke, hub badge aur column stub — sab procedural, koi texture asset nahi
+- Wheel `P.steer` padhta hai, isliye car ke mudne se pehle hi pata chalta hai ki kitna lock diya hai. Lock speed ke saath tight hota hai — rukne par ~83°, top speed par ~59°, jo physics ke speed-trim ke saath match karta hai
+- Kerb rattle aur wall hit ka jhatka column se rim tak aata hai (P.kerb/P.shake se chhota wobble), `prefers-reduced-motion` par ye jitter band
+- Right-hand drive: wheel frame ke right side par, speedo aur nitro bar ke upar — dono se overlap nahi karta. Flat overlay (depthTest off, fixed renderOrder) hai, isliye bonnet/mirror/wing kabhi usme se nahi cut karte; chase aur far camera mein group bas hidden rehta hai
+- Race restart par overlay dobara banta hai aur purana dispose ho jaata hai (geometry + material), koi per-frame allocation nahi
+- `source/src/cars.js` (`buildCockpitWheel`, `disposeCockpitWheel`), `source/src/game.js` (`updateCockpitWheel`, WHEEL_OFF); build clean, headless test: menu load, 300 physics steps straight + cockpit lock left/right + braking (680 steps total), top 70 km/h, rim lock ±72°, 0 console/page errors
+
 ## 2026-12-17 (update 2) — shift lights: speedo ke upar rpm ladder, shift point par laal LED blink
 - Dash par speed aur gear the, par rpm ka koi visual nahi tha — upshift ka pata sirf engine note sun kar chalta tha. Search se yahi pattern mila: shipped browser racers (aur real clusters) mein shift lights standard hain — green se amber se laal, aur shift se pehle blink
 - Ab speedo ke thik upar 10 chhote LED ki ek strip hai: pehle 6 green, phir 2 amber, aakhri 2 laal. Rev range ke neeche wala teehai (0.30 tak) andhera rehta hai, isliye idle par kuch nahi hilta — uske upar ladder bharta hai, aur shift point (~0.92) par laal jodi 7 Hz par blink karti hai

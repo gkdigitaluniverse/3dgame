@@ -6,6 +6,7 @@ const Game = (() => {
   let track = null, trackDef = null, world = null, env = null;
   let player = null, playerSpec = null, perf = null;
   let carGroup = null, carShadow = null, brakePool = null, headPool = null;
+  let steerWheel = null;        // cockpit overlay (camMode 1 only)
 
   let trafficPool = null, rivalPool = null;
   let coins = [], coinInst = null;
@@ -205,6 +206,7 @@ const Game = (() => {
     if (carShadow) { scene.remove(carShadow); carShadow = null; }
     if (brakePool) { scene.remove(brakePool); brakePool = null; }
     if (headPool) { scene.remove(headPool); headPool = null; }
+    if (steerWheel) { scene.remove(steerWheel); disposeCockpitWheel(steerWheel); steerWheel = null; }
     for (const k of ['trafficPool', 'rivalPool', 'coinInst', 'skidInst']) {
       const o = { trafficPool, rivalPool, coinInst, skidInst }[k];
       if (o) { scene.remove(o.mesh || o); }
@@ -258,6 +260,12 @@ const Game = (() => {
        until the player actually brakes) */
     brakePool = buildBrakePool(playerSpec);
     scene.add(brakePool);
+
+    /* the wheel in your hands — built once per race, shown only in the
+       cockpit view (it is a flat overlay, so it costs one hidden group
+       in the other two cameras) */
+    steerWheel = buildCockpitWheel(playerSpec);
+    scene.add(steerWheel);
 
     /* the beam the headlights lay on the tarmac — night tracks only, so a
        day circuit never pays for it */
@@ -1130,6 +1138,55 @@ const Game = (() => {
 
     camera.fov = damp(camera.fov, fovT, 4, dt);
     camera.updateProjectionMatrix();
+
+    updateCockpitWheel(ratio);
+  }
+
+  /* ============================================================
+     COCKPIT WHEEL
+     Placed in camera space every frame (offset rotated by the camera's
+     own quaternion) instead of being parented to the camera — the scene
+     is rebuilt per race, so a child of the camera would have to be
+     re-attached on every restart.
+     ============================================================ */
+  const WHEEL_OFF = { x: 0.235, y: -0.245, z: -0.66 };   /* right-hand drive */
+  const WHEEL_TILT = -0.26;                              /* rim top leans away */
+  let wheelReduced = null;
+
+  function updateCockpitWheel(ratio) {
+    if (!steerWheel) return;
+    const on = camMode === 1;
+    if (steerWheel.visible !== on) steerWheel.visible = on;
+    if (!on) return;
+
+    if (wheelReduced === null) {
+      wheelReduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    tmpV.set(WHEEL_OFF.x, WHEEL_OFF.y, WHEEL_OFF.z)
+      .applyQuaternion(camera.quaternion)
+      .add(camera.position);
+    steerWheel.position.copy(tmpV);
+    steerWheel.quaternion.copy(camera.quaternion);
+    steerWheel.rotateX(WHEEL_TILT);
+
+    /* a real rack gives less lock the faster you go: full 83° at a crawl,
+       about 59° at top speed. The physics already trims steering with
+       speed, so the rim now agrees with what the front tyres are doing. */
+    const lock = 1.45 - 0.42 * clamp(ratio, 0, 1);
+    let ang = -P.steer * lock;
+
+    /* road and kerb come up the column, and a wall hit kicks the rim */
+    if (!wheelReduced) {
+      const jolt = P.shake * 0.9 + P.kerb * 0.10;
+      if (jolt > 0.0005) ang += (Math.random() - 0.5) * jolt * 0.5;
+      const bob = P.kerb * 0.009 + ratio * ratio * 0.0035;
+      if (bob > 0.0002) {
+        steerWheel.position.y += (Math.random() - 0.5) * bob;
+        steerWheel.position.x += (Math.random() - 0.5) * bob * 0.6;
+      }
+    }
+    steerWheel.rotateZ(ang);
   }
 
   /* ============================================================

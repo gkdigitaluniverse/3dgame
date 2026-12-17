@@ -619,3 +619,79 @@ function animateWheels(car, spinDelta, steerAngle, bodyPitch, bodyRoll) {
     w.pivot.rotation.z = -roll;
   }
 }
+
+/* ---------- cockpit: steering wheel + dash lip ----------
+   The cockpit camera (camMode 1) looked out over an empty nose — road,
+   HUD, and nothing in your hands. Every shipped racer puts the wheel
+   there, and it does two jobs: it shows which way you are steering
+   before the car has answered, and it makes the view read as sitting
+   *in* the car instead of floating over it.
+   Drawn as a flat overlay (depth test off, fixed draw order, opacity 1)
+   so the bonnet, mirrors or a rear wing can never clip through it. Kept
+   small and low-right of frame so it never fights the speedo or the
+   nitro bar. Right-hand drive, like the cars most players here sit in. */
+function buildCockpitWheel(spec) {
+  const accent = (spec && spec.accent !== undefined) ? spec.accent : 0x1d4ed8;
+  const grp = new THREE.Group();
+  grp.visible = false;
+  grp.frustumCulled = false;
+
+  const R = 0.104;
+  const flat = { transparent: true, opacity: 1, depthTest: false, depthWrite: false };
+
+  const rimMat = new THREE.MeshStandardMaterial(Object.assign({
+    color: 0x15181d, roughness: 0.80, metalness: 0.05,
+    emissive: 0x0c1016, emissiveIntensity: 1.0
+  }, flat));
+  const spokeMat = new THREE.MeshStandardMaterial(Object.assign({
+    color: 0x2b3138, roughness: 0.46, metalness: 0.55,
+    emissive: 0x141a20, emissiveIntensity: 0.85
+  }, flat));
+  const accentMat = new THREE.MeshStandardMaterial(Object.assign({
+    color: accent, roughness: 0.34, metalness: 0.85,
+    emissive: accent, emissiveIntensity: 0.22
+  }, flat));
+
+  const parts = [];
+  const add = (geo, mat, x, y, z, order) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.renderOrder = order;
+    m.frustumCulled = false;
+    parts.push(m);
+    grp.add(m);
+    return m;
+  };
+
+  /* rim: a 9-and-3 grip wheel, the shape a track car actually uses */
+  add(new THREE.TorusGeometry(R, 0.0125, 8, 44), rimMat, 0, 0, 0, 911);
+  /* machined ring just inside the leather */
+  add(new THREE.TorusGeometry(R - 0.018, 0.0030, 6, 40), accentMat, 0, 0, 0.0035, 912);
+
+  /* two spokes out to the grips, angled down a touch like a real column */
+  const spokeGeo = new THREE.BoxGeometry(R * 0.86, 0.017, 0.010);
+  const spL = add(spokeGeo, spokeMat, -R * 0.43, -0.011, 0.002, 913);
+  spL.rotation.z = 0.10;
+  const spR = add(spokeGeo, spokeMat, R * 0.43, -0.011, 0.002, 913);
+  spR.rotation.z = -0.10;
+
+  /* hub + badge */
+  const hub = add(new THREE.CylinderGeometry(0.036, 0.039, 0.018, 18), spokeMat, 0, -0.009, 0, 914);
+  hub.rotation.x = Math.PI / 2;
+  add(new THREE.CircleGeometry(0.014, 16), accentMat, 0, -0.009, 0.012, 915);
+
+  /* column stub, so the wheel is mounted rather than floating */
+  const col = add(new THREE.CylinderGeometry(0.016, 0.020, 0.20, 10), rimMat, 0, -0.009, -0.115, 910);
+  col.rotation.x = Math.PI / 2;
+
+  grp.userData = { rim: parts[0], radius: R };
+  return grp;
+}
+
+function disposeCockpitWheel(grp) {
+  if (!grp) return;
+  grp.traverse(n => {
+    if (n.geometry) n.geometry.dispose();
+    if (n.material) n.material.dispose();
+  });
+}
