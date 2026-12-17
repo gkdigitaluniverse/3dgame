@@ -1,4 +1,11 @@
 # This site is private. No indexing, no crawling, no AI training.
+# Meta needs to fetch these pages to validate them (app review / data deletion URL).
+User-agent: facebookexternalhit
+Allow: /
+
+User-agent: facebookcatalog
+Allow: /
+
 User-agent: *
 Disallow: /
 
