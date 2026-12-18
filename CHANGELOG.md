@@ -2,6 +2,15 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-19 — brake disc heat: rotors garam hote hain aur orange glow karte hain
+- Pichhla brake update sirf **lamp** tha (tail light, halo, road par laal pool). Asli car mein brake ka doosra hissa rotor hai: pad friction se kinetic energy ko garmi mein badalte hain, aur Le Mans/F1 style mein thodi der hard braking ke baad disc orange glow karne lagti hai. Wo detail ab game mein hai
+- Rotor ab ek heat sink hai, switch nahi: `P.brakeHeat` pedal × speed² se badhta hai aur sirf airflow se ghatta hai (`0.05 + 0.13 × speed ratio` per second). Isliye 60 km/h par ek dabba kuch nahi karta, aur top speed se do-teen hard stops ke baad pahiye chamakte hain
+- Front/rear bias: aage ke rotors kaam ka do-tihai karte hain, isliye unka apna material hai — aage pehle orange hote hain aur peeche se 0.55x hi garam dikhte hain
+- Do layers se glow banta hai: wheel face par additive disc (side se dikhta hai) aur ek billboard halo per wheel (chase camera peeche se wheels edge-on dekhta hai, wahan sirf disc nahi dikhta). Colour heat ke saath orange se halka peela (`0xff5a18` → `0xfee8a4`) shift hota hai, jaise asli garam dhaatu
+- Sirf visuals — braking force, lap time aur balance chhue nahi gaye. Material per car hai, to garage ke preview car thande rehte hain; koi naya real light nahi (additive only)
+- `source/src/cars.js` (`brakeBloomMat`, `makeWheel` glow discs, `buildCar` bloom sprites), `source/src/game.js` (`P.brakeHeat` state + reset + heat model)
+- Test: headless Chromium par menu load, 0 console error/pageerror, 220 physics frames bina exception; 175→0 km/h stop par heat 0.20→0.56, front glow 0.38 / rear 0.17, phir bina brake ke 2s mein 0.55→0.50 cool
+
 ## 2026-12-18 (update 2) — off-road surface feedback: gravel crunch, kaanpti car, chup tyre squeal
 - Track se bahar jaate hi car ka grip gir jaata tha (0.55–0.62x) aur dhool udti thi, par **awaaz bilkul wahi rehti thi** — tarmac wala skid. Real car mein surface ka pehla signal kaan hai, isliye off-road ke liye apna audio bed banaya: ek low thump band (420 Hz lowpass) + ek mid grit band (1.5 kHz bandpass), aur ek slow amplitude flutter (LFO 9–35 Hz speed ke saath), taaki ye crunch lage, static nahi
 - `SFX.gravel(a, speed, surface)` — `a` = kitna hissa car ka seal se bahar hai, `speed` = speed ratio (jitna tez, utna dense aur bright), `surface` = theme ka `groundTex`. Sand par top-end daba hua hai (sand awaaz nigalta hai), grass/dirt par khula

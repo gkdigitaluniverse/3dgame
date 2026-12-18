@@ -57,7 +57,7 @@ const Game = (() => {
     nitro: 100, nitroMax: 100, nitroOn: false,
     lap: 1, lastS: 0, dist: 0, position: 1, racers: 1,
     offroad: false, gravel: 0, slip: 0, shake: 0, boostVis: 0,
-    prevVF: 0, pitch: 0, roll: 0, load: 0,
+    prevVF: 0, pitch: 0, roll: 0, load: 0, brakeHeat: 0,
     lapTimes: [], lapStart: 0, raceStart: 0, raceTime: 0,
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
@@ -310,7 +310,7 @@ const Game = (() => {
     P.lap = 1; P.lastS = 6; P.dist = 6; P.position = 1;
     P.gates = 0; P.travel = 0; P.lapCd = 0;
     P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
-    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.kerb = 0; P.kerbPhase = 0;
+    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0;
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.splitT = new Float32Array(SPLIT_N); P.splitT.fill(-1); P.splitT[0] = 0;
     P.splitI = 0; P.splitOn = true; P.splitFromLine = false;
@@ -936,6 +936,36 @@ const Game = (() => {
         brakePool.rotation.y = P.yaw;
         brakePool.material.opacity = bv * (night ? 0.60 : 0.32);
       }
+    }
+
+    /* ---- brake disc heat ----
+       A rotor is a heat sink, not a switch: the pads turn kinetic energy into
+       temperature, so heat builds with pedal x speed^2 and only bleeds away
+       with airflow. That is why one dab at 60 km/h does nothing and three
+       hard stops from top speed leave the wheels glowing. The fronts do most
+       of the work, so they light first and cool last. */
+    const energy = clamp((spd - 4) / (perf.maxSpeed * 0.62), 0, 1);
+    const heatIn = (braking ? brakeAmt : 0) * Math.pow(energy, 1.4) * 1.3;
+    const airflow = 0.05 + 0.13 * clamp(spd / perf.maxSpeed, 0, 1.2);
+    P.brakeHeat = clamp((P.brakeHeat || 0) + dt * (heatIn - airflow * (P.brakeHeat || 0)), 0, 1);
+    const gF = Math.pow(P.brakeHeat, 1.35), gR = Math.pow(P.brakeHeat * 0.55, 1.35);
+    if (u.brakeGlowF) {
+      u.brakeGlowF.opacity = gF * 0.85;
+      u.brakeGlowF.color.setRGB(1, 0.32 + 0.50 * gF, 0.08 + 0.30 * gF);
+    }
+    if (u.brakeGlowR) {
+      u.brakeGlowR.opacity = gR * 0.85;
+      u.brakeGlowR.color.setRGB(1, 0.32 + 0.50 * gR, 0.08 + 0.30 * gR);
+    }
+    /* the same heat, spilled into the air around each wheel — this is the part
+       a chase camera can actually see */
+    if (u.brakeBloomF) {
+      u.brakeBloomF.opacity = gF * 0.62;
+      u.brakeBloomF.color.setRGB(1, 0.32 + 0.50 * gF, 0.08 + 0.30 * gF);
+    }
+    if (u.brakeBloomR) {
+      u.brakeBloomR.opacity = gR * 0.62;
+      u.brakeBloomR.color.setRGB(1, 0.32 + 0.50 * gR, 0.08 + 0.30 * gR);
     }
 
     /* headlights: the painted beam follows the nose, swings a few degrees
