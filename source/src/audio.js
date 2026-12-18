@@ -5,7 +5,7 @@
    ============================================================ */
 const SFX = (() => {
   let ctx = null, master = null, bus = null, noiseBuf = null;
-  let eng = null, skidN = null, windN = null, nitroN = null, boostOsc = null, kerbN = null;
+  let eng = null, skidN = null, windN = null, nitroN = null, boostOsc = null, kerbN = null, gravelN = null;
   let muted = false, started = false;
 
   function makeNoise(seconds = 2) {
@@ -99,6 +99,30 @@ const SFX = (() => {
     kbG.connect(bus); kb.start();
     kerbN = { g: kbG, f: kbA, f2: kbB };
 
+    /* ---- off-road surface: gravel / grass / sand ----
+       Sealed tarmac only makes a skid; loose ground is thousands of small
+       impacts, so it needs its own bed: a low thump band plus a mid grit
+       band, with a slow amplitude flutter on top. Without this, leaving the
+       road was silent — the tyres lost grip and the car looked wrong, but
+       nothing in the mix told you why. */
+    const gv = noiseSource();
+    const gvLow = ctx.createBiquadFilter(); gvLow.type = 'lowpass';
+    gvLow.frequency.value = 420; gvLow.Q.value = 0.8;
+    const gvMid = ctx.createBiquadFilter(); gvMid.type = 'bandpass';
+    gvMid.frequency.value = 1500; gvMid.Q.value = 0.7;
+    const gvGLow = ctx.createGain(); gvGLow.gain.value = 0.85;
+    const gvGMid = ctx.createGain(); gvGMid.gain.value = 0.55;
+    const gvBase = ctx.createGain(); gvBase.gain.value = 0;
+    const gvMod = ctx.createGain(); gvMod.gain.value = 1;
+    const gvLfo = ctx.createOscillator(); gvLfo.type = 'sine'; gvLfo.frequency.value = 13;
+    const gvLfoG = ctx.createGain(); gvLfoG.gain.value = 0.45;
+    gv.connect(gvLow); gvLow.connect(gvGLow); gvGLow.connect(gvBase);
+    gv.connect(gvMid); gvMid.connect(gvGMid); gvGMid.connect(gvBase);
+    gvBase.connect(gvMod); gvMod.connect(bus);
+    gvLfo.connect(gvLfoG); gvLfoG.connect(gvMod.gain);
+    gv.start(); gvLfo.start();
+    gravelN = { g: gvBase, f: gvMid, f2: gvLow, lfo: gvLfo };
+
     /* ---- wind ---- */
     const wn = noiseSource(); const wnLP = ctx.createBiquadFilter();
     wnLP.type = 'lowpass'; wnLP.frequency.value = 760;
@@ -149,6 +173,7 @@ const SFX = (() => {
     if (skidN) skidN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
     if (windN) windN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
     if (kerbN) kerbN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+    if (gravelN) gravelN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
   }
   function skid(a) {
     if (!skidN || !ctx) return;
@@ -162,6 +187,21 @@ const SFX = (() => {
     kerbN.g.gain.setTargetAtTime(Math.min(0.11, a * 0.11), t, 0.04);
     kerbN.f.frequency.setTargetAtTime(240 + a * 260, t, 0.08);
     kerbN.f2.frequency.setTargetAtTime(1150 + a * 1400, t, 0.08);
+  }
+  /* gravel(a, speed, surface): a = 0…1 how much of the car is off the seal,
+     speed = 0…1 road-speed ratio (denser and brighter the faster you go),
+     surface = theme groundTex ('grass' | 'dirt' | 'sand' | 'asphalt') */
+  function gravel(a, speed = 0.5, surface = 'dirt') {
+    if (!gravelN || !ctx) return;
+    const t = ctx.currentTime;
+    const amt = Math.min(1, Math.max(0, a));
+    const sp = Math.min(1, Math.max(0, speed));
+    const sand = surface === 'sand';
+    const dull = sand ? 0.65 : 1;                 /* sand swallows the top end */
+    gravelN.g.gain.setTargetAtTime(amt * (0.055 + sp * 0.080) * dull, t, 0.06);
+    gravelN.f.frequency.setTargetAtTime((sand ? 900 : 1300) + sp * 1500, t, 0.09);
+    gravelN.f2.frequency.setTargetAtTime((sand ? 300 : 380) + sp * 430, t, 0.12);
+    gravelN.lfo.frequency.setTargetAtTime(9 + sp * 26, t, 0.15);
   }
   function wind(s) {
     if (!windN || !ctx) return;
@@ -276,7 +316,7 @@ const SFX = (() => {
   }
 
   return {
-    init, resume, setMuted, isMuted, engine, engineOff, skid, wind, kerb, nitro,
+    init, resume, setMuted, isMuted, engine, engineOff, skid, wind, kerb, gravel, nitro,
     coin, crash, beep, click, whoosh, levelUp, shift, pop,
     get ready() { return started; }
   };

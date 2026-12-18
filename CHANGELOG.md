@@ -2,6 +2,15 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-18 (update 2) — off-road surface feedback: gravel crunch, kaanpti car, chup tyre squeal
+- Track se bahar jaate hi car ka grip gir jaata tha (0.55–0.62x) aur dhool udti thi, par **awaaz bilkul wahi rehti thi** — tarmac wala skid. Real car mein surface ka pehla signal kaan hai, isliye off-road ke liye apna audio bed banaya: ek low thump band (420 Hz lowpass) + ek mid grit band (1.5 kHz bandpass), aur ek slow amplitude flutter (LFO 9–35 Hz speed ke saath), taaki ye crunch lage, static nahi
+- `SFX.gravel(a, speed, surface)` — `a` = kitna hissa car ka seal se bahar hai, `speed` = speed ratio (jitna tez, utna dense aur bright), `surface` = theme ka `groundTex`. Sand par top-end daba hua hai (sand awaaz nigalta hai), grass/dirt par khula
+- `P.gravel` naya state hai: offroad + speed se 0…1, chadhta tez (8/s) aur girta dheere, isliye ek pahiya edge se bahar girte hi awaaz aati hai, grip jaane se pehle
+- Camera ko bhi loose ground ka bump mila — kerb rattle se softer aur slower (chase 0.024, cockpit 0.038), rumble strip wale sharp jhatke se alag, taaki dono ek jaise na lagein
+- Tarmac par tyre squeal wahi hai, par `P.gravel` badhne par squeal fade hota hai (×0.15 tak) — grass/dirt par slip scrub hai, squeal nahi
+- `engineOff()` par bed bhi mute hota hai; koi per-frame node allocation nahi (graph ek baar `init` mein banta hai)
+- `source/src/audio.js` (`gravelN`, `gravel`), `source/src/game.js` (`P.gravel`, camera bump, skid fade); build clean, headless test: menu load, 412 physics steps race mein (61 km/h, gear 3), gravel path force karke 6s chalaya — 0 console/page errors
+
 ## 2026-12-18 — cockpit view: haath mein steering wheel (right-hand drive)
 - Cockpit camera (camMode 1) se sirf bonnet aur road dikh raha tha — koi wheel nahi. Shipped browser racers mein yahi ek cheez sabse zyada "car ke andar baitha hoon" ka feel deti hai, isliye wheel add kiya: leather rim, machined accent ring (car ke accent colour mein), do spoke, hub badge aur column stub — sab procedural, koi texture asset nahi
 - Wheel `P.steer` padhta hai, isliye car ke mudne se pehle hi pata chalta hai ki kitna lock diya hai. Lock speed ke saath tight hota hai — rukne par ~83°, top speed par ~59°, jo physics ke speed-trim ke saath match karta hai

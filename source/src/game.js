@@ -56,7 +56,7 @@ const Game = (() => {
     vF: 0, vS: 0, steer: 0, wheelSpin: 0,
     nitro: 100, nitroMax: 100, nitroOn: false,
     lap: 1, lastS: 0, dist: 0, position: 1, racers: 1,
-    offroad: false, slip: 0, shake: 0, boostVis: 0,
+    offroad: false, gravel: 0, slip: 0, shake: 0, boostVis: 0,
     prevVF: 0, pitch: 0, roll: 0, load: 0,
     lapTimes: [], lapStart: 0, raceStart: 0, raceTime: 0,
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
@@ -309,7 +309,7 @@ const Game = (() => {
     P.nitro = perf.nitroCap; P.nitroMax = perf.nitroCap; P.nitroOn = false;
     P.lap = 1; P.lastS = 6; P.dist = 6; P.position = 1;
     P.gates = 0; P.travel = 0; P.lapCd = 0;
-    P.offroad = false; P.slip = 0; P.shake = 0; P.boostVis = 0;
+    P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
     P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.kerb = 0; P.kerbPhase = 0;
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.splitT = new Float32Array(SPLIT_N); P.splitT.fill(-1); P.splitT[0] = 0;
@@ -980,6 +980,12 @@ const Game = (() => {
     } else {
       resetSkidTrail();
     }
+    /* how much loose ground is under the tyres right now — drives the
+       surface audio bed and the extra camera bumpiness. Rises fast, falls
+       slower, so a wheel dipping off the seal is heard before the grip goes */
+    const offSurface = P.offroad && spd > 3;
+    P.gravel = damp(P.gravel, offSurface ? clamp((spd - 3) / 18, 0, 1) : 0, 8, dt);
+
     if (P.offroad && spd > 8 && Math.random() < 0.55) {
       const gtx = env ? env.theme.groundTex : 'asphalt';
       const c = gtx === 'dirt' ? 0xd9a86a : (gtx === 'sand' ? 0xe4cf9a : 0x9aa4ad);
@@ -1040,8 +1046,11 @@ const Game = (() => {
     P.rpm = rpm;
     SFX.engine(rpm, th * 0.85 + (P.nitroOn ? 0.35 : 0), ratio);
     SFX.wind(ratio);
-    SFX.skid(P.slip > 0.4 ? (P.slip - 0.4) * 1.6 : 0);
+    /* rubber squeals on the seal; on grass or dirt the same slip is a
+       scrub, so fade the squeal out as the surface bed comes up */
+    SFX.skid(P.slip > 0.4 ? (P.slip - 0.4) * 1.6 * (1 - P.gravel * 0.85) : 0);
     SFX.kerb(P.kerb);
+    SFX.gravel(P.gravel, ratio, env && env.theme ? env.theme.groundTex : 'dirt');
     SFX.nitro(P.nitroOn, 1);
 
     P.topSpeed = Math.max(P.topSpeed, spd * 3.6);
@@ -1124,6 +1133,15 @@ const Game = (() => {
       const kr = P.kerb * (camMode === 1 ? 0.045 : 0.030);
       camera.position.y += (Math.random() - .5) * kr;
       camera.position.x += (Math.random() - .5) * kr;
+    }
+
+    /* off-road chatter — loose ground is uneven, so the car rides it as a
+       softer, slower bounce than a rumble strip, and it never goes away
+       until all four wheels are back on tarmac */
+    if (P.gravel > 0.01) {
+      const gb = P.gravel * (camMode === 1 ? 0.038 : 0.024);
+      camera.position.y += (Math.random() - .5) * gb;
+      camera.position.x += (Math.random() - .5) * gb;
     }
 
     tmpV.set(P.pos.x + fwdX * ahead, 1.02, P.pos.z + fwdZ * ahead);
