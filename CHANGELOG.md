@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-20 — street-lamp light pools: har lamp ab sadak par garm roshni daalti hai
+- Neo Harbour (raat, "wet asphalt") mein lamp ke head pe sirf ek chhota emissive box tha — pole jal raha tha par zameen andheri, jo night scene ka sabse bada jhooth hai. Asli street lamp apne neeche ek lamba, dhundhla pool daalta hai, aur wet tarmac usko zyada phaila ke dikhata hai
+- Ab har lamp ke head ke neeche ek soft radial disc road par baithta hai: hot core, phir dheere-dheere zero tak fade. Texture canvas se banti hai (128px), to koi image load nahi hoti
+- Pool `AdditiveBlending` + `depthWrite:false` par hai, yaani woh tarmac ko replace nahi karta — jo surface pehle se hai (asphalt noise, tyre-wear band, kerb paint, edge line) usko bas roshan karta hai. Isliye painted lines par light sahi se chadti hai, unke oopar safed patch nahi banta
+- Centre lamp head se ~3.2 m andar rakha gaya hai, warna aadha disc barrier ke peeche shoulder par girta; y=0.07 par hai to dashes/kerbs se z-fight nahi karta
+- Sab lamps ek hi `InstancedMesh` mein hain — 36 pools ke liye **ek hi extra draw call**, koi naya light object ya shadow map nahi, isliye frame time par asar na ke barabar
+- Sirf `source/src/track.js` (`_lamps`, naya `lampPoolTex()`); physics, HUD, audio aur camera chhue nahi gaye. Headless test: menu load, 260 race steps city + 220 steps coast/canyon, zero console error/pageerror
+
 ## 2026-12-19 (update 2) — corner look-ahead: camera ab car ke jaane ki taraf dekhta hai
 - Chase camera ab tak seedha bonnet ke aage dekhta tha, yaani car jahan **hai** wahan; asli onboard/chase rig aur driver ki nazar jahan car **ja rahi hai** wahan hoti hai. Ab aim point corner ke andar ki taraf shift hota hai, speed ke saath badhta hua (max ~2.8 m), isliye turn-in par apex frame mein pehle aa jaata hai aur exit par car centre se nahi bhagti
 - Lead steering wheel se nahi, **yaw rate × speed** (lateral acceleration) se padha jaata hai. Iska matlab grip kam ho — rumble strip, gravel, handbrake, understeer — to lead khud kam ho jaata hai, camera wall ki taraf over-aim nahi karta. Rukne par zero hai, kyunki kuch turn hi nahi ho raha

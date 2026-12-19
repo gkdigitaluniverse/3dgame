@@ -67,6 +67,18 @@ function asphaltTex() {
     x.globalAlpha = 1;
   }));
 }
+/* warm pool of lamp light on the tarmac — soft radial falloff, hot core */
+function lampPoolTex() {
+  return tex('lampPool', () => makeTex(128, 128, (x, w, h) => {
+    const g = x.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+    g.addColorStop(0.00, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.22, 'rgba(255,236,205,0.55)');
+    g.addColorStop(0.55, 'rgba(255,214,160,0.20)');
+    g.addColorStop(0.82, 'rgba(255,200,140,0.05)');
+    g.addColorStop(1.00, 'rgba(255,200,140,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }, { clamp: true }));
+}
 function curbTex() {
   return tex('curb', () => makeTex(64, 256, (x, w, h) => {
     for (let i = 0; i < 8; i++) {
@@ -653,6 +665,17 @@ class Track {
     const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.6 }), count);
     const glowGeo = BOX(1.5, 0.16, 0.5);
     const glow = new THREE.InstancedMesh(glowGeo, new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }), count);
+    /* light pool: each lamp drops a soft warm disc on the road below its head.
+       Additive and depth-write off, so it just brightens whatever tarmac,
+       kerb paint or tyre-wear band is already there — one extra draw call. */
+    const poolGeo = new THREE.PlaneGeometry(1, 1);
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: lampPoolTex(), color: 0xffcf9a, transparent: true, opacity: 0.50,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const pool = new THREE.InstancedMesh(poolGeo, poolMat, count);
+    pool.renderOrder = 2;
+    pool.frustumCulled = false;
     let n = 0;
     for (let i = 0; i < count; i++) {
       const p = place(1.0, 3.0);
@@ -666,11 +689,17 @@ class Track {
       mesh.setMatrixAt(n, TRS(x, 0, z, 0, yaw, 0));
       const arm = new THREE.Vector3(side > 0 ? -1.6 : 1.6, 8.3, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
       glow.setMatrixAt(n, TRS(x + arm.x, arm.y, z + arm.z, 0, yaw, 0));
+      /* pool centre sits ~3.2 m in from the head so most of the disc lands
+         on the tarmac rather than on the shoulder behind the barrier */
+      const px2 = x + arm.x - side * this.nx[i2] * 3.2;
+      const pz2 = z + arm.z - side * this.nz[i2] * 3.2;
+      pool.setMatrixAt(n, TRS(px2, 0.07, pz2, -Math.PI / 2, 0, 0, 19, 19, 1));
       n++;
     }
-    mesh.count = n; glow.count = n;
+    mesh.count = n; glow.count = n; pool.count = n;
     mesh.instanceMatrix.needsUpdate = true; glow.instanceMatrix.needsUpdate = true;
-    g.add(mesh); g.add(glow);
+    pool.instanceMatrix.needsUpdate = true;
+    g.add(mesh); g.add(glow); g.add(pool);
   }
 
   _canyonWalls(g, rnd, q) {
