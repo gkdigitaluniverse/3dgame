@@ -722,6 +722,8 @@ const Game = (() => {
     let yawRate = (demand / Math.max(spd, 4.5)) * blend;
     if (vF < -0.3) yawRate = -yawRate;
     if (input.handbrake) yawRate *= 1.30;
+    /* the camera reads this to lead into a corner (see updateCamera) */
+    P.yawRate = yawRate;
     P.yaw -= yawRate * dt;
 
     /* lateral grip */
@@ -1118,7 +1120,7 @@ const Game = (() => {
   /* ============================================================
      CAMERA
      ============================================================ */
-  let camMode = 0, camRoll = 0;
+  let camMode = 0, camRoll = 0, camLead = 0;
   function updateCamera(dt) {
     const fwdX = Math.sin(P.yaw), fwdZ = Math.cos(P.yaw);
     const spd = Math.abs(P.vF);
@@ -1174,7 +1176,22 @@ const Game = (() => {
       camera.position.x += (Math.random() - .5) * gb;
     }
 
-    tmpV.set(P.pos.x + fwdX * ahead, 1.02, P.pos.z + fwdZ * ahead);
+    /* corner look-ahead — a real chase rig (and a driver's eye) does not
+       stare down the bonnet, it aims where the car is going. The lead is
+       read from the yaw rate times speed, i.e. lateral acceleration, not
+       from the steering wheel: it self-limits when the tyres are out of
+       grip (kerb, gravel, handbrake) instead of over-aiming into the wall,
+       and it is zero at walking pace because nothing is turning yet.
+       Cockpit gets half of it — the eye there is already near the nose. */
+    const leadA = -(P.yawRate || 0) * Math.abs(P.vF);   /* m/s², along rgt */
+    const leadT = clamp(leadA * 0.26, -2.8, 2.8) * (camMode === 1 ? 0.5 : 1);
+    /* turns in quickly, releases slowly, so the view settles on exit
+       instead of snapping back to the centreline */
+    camLead = damp(camLead, leadT, Math.abs(leadT) > Math.abs(camLead) ? 7 : 4, dt);
+    const rgX = Math.cos(P.yaw), rgZ = -Math.sin(P.yaw);
+
+    tmpV.set(P.pos.x + fwdX * ahead + rgX * camLead, 1.02,
+             P.pos.z + fwdZ * ahead + rgZ * camLead);
     camera.lookAt(tmpV);
 
     /* corner bank — the chase cam leans into the turn with the car, which

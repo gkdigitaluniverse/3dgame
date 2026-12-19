@@ -2,6 +2,16 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-19 (update 2) — corner look-ahead: camera ab car ke jaane ki taraf dekhta hai
+- Chase camera ab tak seedha bonnet ke aage dekhta tha, yaani car jahan **hai** wahan; asli onboard/chase rig aur driver ki nazar jahan car **ja rahi hai** wahan hoti hai. Ab aim point corner ke andar ki taraf shift hota hai, speed ke saath badhta hua (max ~2.8 m), isliye turn-in par apex frame mein pehle aa jaata hai aur exit par car centre se nahi bhagti
+- Lead steering wheel se nahi, **yaw rate × speed** (lateral acceleration) se padha jaata hai. Iska matlab grip kam ho — rumble strip, gravel, handbrake, understeer — to lead khud kam ho jaata hai, camera wall ki taraf over-aim nahi karta. Rukne par zero hai, kyunki kuch turn hi nahi ho raha
+- Cockpit view (camMode 1) mein aadha lead: wahan aankh already nose ke paas hai, poora offset sirf ghabrahat deta
+- Damping asymmetric hai — turn-in tez (λ=7), release dheema (λ=4) — to exit par view centreline par snap nahi karta, settle hota hai; corner bank roll pehle se hi tha, ab dono ek saath kaam karte hain
+- Sign reverse mein bhi sahi rehta hai, kyunki lead yaw rate se aata hai aur reverse mein `yawRate` khud flip hota hai
+- Sirf camera — physics, grip, lap time aur HUD chhue nahi gaye; koi naya draw call ya texture nahi (do multiply aur ek damp)
+- `source/src/game.js` (`P.yawRate` step se camera tak, `camLead`, `updateCamera`), build `python3 source/build.py`
+- Test: headless Chromium (swiftshader) — menu load, **0 console error/pageerror**, 306 physics steps (260 race + 6 camera modes + 40 open world) bina exception, ek real frame render 11 ms; direction check: aim offset aur nose ka turn ek hi taraf (dot > 0)
+
 ## 2026-12-19 — brake disc heat: rotors garam hote hain aur orange glow karte hain
 - Pichhla brake update sirf **lamp** tha (tail light, halo, road par laal pool). Asli car mein brake ka doosra hissa rotor hai: pad friction se kinetic energy ko garmi mein badalte hain, aur Le Mans/F1 style mein thodi der hard braking ke baad disc orange glow karne lagti hai. Wo detail ab game mein hai
 - Rotor ab ek heat sink hai, switch nahi: `P.brakeHeat` pedal × speed² se badhta hai aur sirf airflow se ghatta hai (`0.05 + 0.13 × speed ratio` per second). Isliye 60 km/h par ek dabba kuch nahi karta, aur top speed se do-teen hard stops ke baad pahiye chamakte hain
