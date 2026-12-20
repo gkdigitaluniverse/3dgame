@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-20 (update 2) — door ke pahad ab dhulm mein ghulte hain: horizon ko asli gehrai
+- Coast aur Canyon ke skyline mein 34 cone-peaks 2–3 km door khade hain, aur unka material `fog: false` par hai (itni door ek lit cone bas fog-colour ka flat slab ban jaata), to haze vertex colours mein hand-painted hai. Problem: har choti ko wahi ek 26% sky-wash milta tha — poora ring ek hi flat purple cut-out lagta tha, aur uske neeche ek seedhi, sharp horizon line dikhti thi
+- Ab wash doori ke hisaab se badhta hai: `smoothstep(2000, 3250, r)` se sabse nazdeek ka ring apna rock-colour rakhta hai aur sabse door ka ring sky mein ghul jaata hai, jaisa 3 km par asli ridges karte hain
+- Haze ka target sky ke rang se 7% gehra (`0.93`) rakha gaya — pehle try mein door ki chotiyan aas-paas ke sky se zyada roshan ho gayi thi aur self-lit lag rahi thi
+- Sirf vertex colours badle: koi naya mesh, draw call, texture ya light nahi, frame time par asar zero. Sirf `source/src/track.js` (`_mountains`); physics, HUD, audio, camera chhue nahi gaye
+- Headless test: menu load hua, teeno track (coast, canyon, city) par 300 physics steps bina exception, zero console error/pageerror
+
 ## 2026-12-20 — street-lamp light pools: har lamp ab sadak par garm roshni daalti hai
 - Neo Harbour (raat, "wet asphalt") mein lamp ke head pe sirf ek chhota emissive box tha — pole jal raha tha par zameen andheri, jo night scene ka sabse bada jhooth hai. Asli street lamp apne neeche ek lamba, dhundhla pool daalta hai, aur wet tarmac usko zyada phaila ke dikhata hai
 - Ab har lamp ke head ke neeche ek soft radial disc road par baithta hai: hot core, phir dheere-dheere zero tak fade. Texture canvas se banti hai (128px), to koi image load nahi hoti

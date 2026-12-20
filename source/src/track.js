@@ -782,8 +782,20 @@ class Track {
       const geo = new THREE.ConeGeometry(w, h, 7 + (i % 4));
       const pos = geo.attributes.position;
       const cols = new Float32Array(pos.count * 3);
-      const cLow = col.clone().offsetHSL(0, 0, (rnd() - 0.5) * 0.06).multiplyScalar(0.72);
-      const cHigh = col.clone().lerp(haze, 0.26);
+      /* aerial perspective: the ring is 2–3 km out and the material has fog
+         switched off (a lit cone that far away would just be a flat slab of
+         fog colour), so the haze has to be painted in. Before this, every
+         peak got the same 26% wash and the whole skyline read as one flat
+         purple cut-out standing on a hard horizon line. Now the wash grows
+         with distance — the near ring keeps its rock colour, the far ring
+         dissolves into the sky the way real ridges do at 3 km. */
+      const hz = smoothstep(2000, 3250, r);
+      /* the wash is a touch darker than the sky itself — a ridge 3 km out is
+         hazy, not self-lit, so it must never end up brighter than the horizon
+         it stands in front of */
+      const hazeT = haze.clone().multiplyScalar(0.93);
+      const cLow = col.clone().offsetHSL(0, 0, (rnd() - 0.5) * 0.06).multiplyScalar(0.72).lerp(hazeT, hz * 0.72);
+      const cHigh = col.clone().lerp(hazeT, 0.26 + hz * 0.50);
       const tmp = new THREE.Color();
       for (let k = 0; k < pos.count; k++) {
         const t = clamp((pos.getY(k) + h / 2) / h, 0, 1);
