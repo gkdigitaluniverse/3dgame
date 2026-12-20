@@ -25,7 +25,7 @@ const METRO_THEME = {
   hemiSky: 0x9fb6e0, hemiGround: 0x3a2c26, hemiInt: 0.55,
   fog: 0x4a3b47, fogNear: 110, fogFar: 780,
   ground: 0x2b2d33, groundTex: 'asphalt', road: 0x9aa0aa, sea: null, night: true,
-  mountain: 0x241f2e, propSet: 'city'
+  mountain: 0x241f2e, propSet: 'city', wet: true
 };
 
 class OpenWorld {

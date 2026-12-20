@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-21 — wet asphalt spray: Neo Harbour par rear tyres rooster tail udaate hain
+- Neo Harbour ka subtitle "Wet Asphalt" kehta hai, par car ke peeche paani ka koi nishaan nahi tha — geela track sookhe track jaisa hi dikhta tha. Ab theme par ek `wet: true` flag hai (`THEMES.city` aur `METRO_THEME`), aur usi flag se spray chalta hai
+- 50 km/h (~14 m/s) se upar rear tyres se barik mist ka rooster tail uthta hai: boond tyre ke tread se peeche phenki jaati hai, car ke momentum ka 30–48% apne saath le jaati hai, phir hawa mein drag hoke ruk jaati hai — isi wajah se tail bumper ke peeche latakta hai, uske neeche nahi
+- Mist ka apna chhota pool hai (max 30 sprites), drift smoke se alag: rang thanda `0xc9dcea`, opacity 0.24 se quadratically fade, life ~0.5 s. Smoke (0.55 opacity, 0.8 s, garam safed) se alag dikhta hai, isliye paani jaisa lagta hai, jala hua rubber jaisa nahi
+- Emission frame-based nahi, timer-based hai (0.085 s se ghat kar 0.030 s tak, speed ke hisaab se), to 120 Hz phone aur 30 fps laptop par density same rehti hai; do wheels alternate ticks par fire karte hain taaki dono tail alag rahein. `P.offroad` par spray band — gili sadak par hi paani hai
+- Speed ke saath power badhta hai: 50 km/h par patli dhundh, top speed par moti tail. Naya mesh, texture, light ya draw call nahi — sirf `source/src/game.js` (`spawnSpray`/`updateSpray`), `source/src/track.js` aur `source/src/world.js` mein flag. Physics, HUD, audio, camera chhue nahi gaye
+- Headless test: menu load hua, zero console error/pageerror, teeno track (city, coast, canyon) par 240 physics steps bina exception; spray sirf city par (max 10 sprites ek saath), coast/canyon par zero
+
 ## 2026-12-20 (update 2) — door ke pahad ab dhulm mein ghulte hain: horizon ko asli gehrai
 - Coast aur Canyon ke skyline mein 34 cone-peaks 2–3 km door khade hain, aur unka material `fog: false` par hai (itni door ek lit cone bas fog-colour ka flat slab ban jaata), to haze vertex colours mein hand-painted hai. Problem: har choti ko wahi ek 26% sky-wash milta tha — poora ring ek hi flat purple cut-out lagta tha, aur uske neeche ek seedhi, sharp horizon line dikhti thi
 - Ab wash doori ke hisaab se badhta hai: `smoothstep(2000, 3250, r)` se sabse nazdeek ka ring apna rock-colour rakhta hai aur sabse door ka ring sky mein ghul jaata hai, jaisa 3 km par asli ridges karte hain

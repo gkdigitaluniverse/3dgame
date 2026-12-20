@@ -12,6 +12,7 @@ const Game = (() => {
   let coins = [], coinInst = null;
   let skidInst = null, skidIdx = 0;
   let particles = [], boostFlames = [];
+  let sprayPool = [], sprayT = 0;
 
   let state = 'boot';           // boot | menu | showroom | countdown | race | paused | finished
   let quality = 2;
@@ -214,6 +215,7 @@ const Game = (() => {
     trafficPool = rivalPool = coinInst = skidInst = null;
     for (const p of particles) if (p.sprite.parent) scene.remove(p.sprite);
     particles.length = 0;
+    sprayPool.length = 0; sprayT = 0;
     coins.length = 0;
     boostFlames.length = 0;
     while (scene.children.length) scene.remove(scene.children[0]);
@@ -639,6 +641,60 @@ const Game = (() => {
     }
   }
 
+  /* ---------- wet-track tyre spray ----------
+     Neo Harbour's asphalt is wet, so a car at speed peels a rooster tail of
+     fine mist off its rear tyres: the water film is flung off at the tread's
+     own surface speed, keeps a slice of the car's momentum, then drags out in
+     the air. It is its own small pool, separate from the drift smoke — mist is
+     thinner, cooler and gone in half a second, so it reads as water and not
+     as burnt rubber. Only a wet theme emits it, and only above ~50 km/h;
+     below that the tyre just pushes the water aside. */
+  function spawnSpray(x, z, fwdX, fwdZ, rgtX, rgtZ, side, power) {
+    if (sprayPool.length > 30) return;
+    const m = new THREE.SpriteMaterial({
+      map: smokeTex(), color: 0xc9dcea, transparent: true, opacity: 0.24,
+      depthWrite: false, blending: THREE.NormalBlending
+    });
+    const sp = new THREE.Sprite(m);
+    sp.position.set(x, 0.22 + Math.random() * 0.16, z);
+    const size = 0.5 + power * 0.5 + Math.random() * 0.2;
+    sp.scale.set(size, size, 1);
+    scene.add(sp);
+    const life = 0.48 + Math.random() * 0.2;
+    /* thrown backwards off the tread and a little outwards, plus part of the
+       car's own travel — that mix is what leaves the tail hanging behind the
+       bumper instead of staying under it */
+    const carry = 0.30 + power * 0.18;
+    sprayPool.push({
+      sprite: sp, life, max: life, size,
+      vx: P.vel.x * carry - fwdX * (2.5 + power * 4.5) + rgtX * side * (0.5 + Math.random() * 0.9),
+      vz: P.vel.z * carry - fwdZ * (2.5 + power * 4.5) + rgtZ * side * (0.5 + Math.random() * 0.9),
+      vy: 0.9 + power * 1.1
+    });
+  }
+
+  function updateSpray(dt) {
+    /* droplets shed speed far faster than smoke — water is heavy */
+    const drag = Math.pow(0.02, dt);
+    for (let i = sprayPool.length - 1; i >= 0; i--) {
+      const p = sprayPool[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        scene.remove(p.sprite); p.sprite.material.dispose();
+        sprayPool.splice(i, 1); continue;
+      }
+      const t = 1 - p.life / p.max;
+      p.vx *= drag; p.vz *= drag;
+      p.vy = damp(p.vy, 0.1, 2.4, dt);
+      p.sprite.position.x += p.vx * dt;
+      p.sprite.position.z += p.vz * dt;
+      p.sprite.position.y += p.vy * dt;
+      p.sprite.material.opacity = 0.24 * (1 - t) * (1 - t);
+      const s = p.size * (1 + t * 1.1);
+      p.sprite.scale.set(s, s, 1);
+    }
+  }
+
   function updateParticles(dt) {
     /* puffs carry the momentum they were born with, then drag out — so drift
        smoke trails behind the car instead of hovering over it */
@@ -1025,6 +1081,26 @@ const Game = (() => {
         P.vel.x * 0.28, P.vel.z * 0.28);
     }
 
+    /* wet asphalt: past ~50 km/h the rear tyres start throwing a rooster
+       tail. Emission is on a timer, not per frame, so a 120 Hz phone and a
+       30 fps laptop get the same density; the two wheels fire on alternate
+       ticks so the tails stay apart instead of merging into one blob */
+    if (env && env.theme && env.theme.wet && !P.offroad && spd > 14) {
+      const power = clamp((spd - 14) / (perf.maxSpeed * 0.70), 0, 1);
+      sprayT += dt;
+      const interval = 0.085 - power * 0.055;
+      let guard = 0;
+      while (sprayT > interval && guard++ < 4) {
+        sprayT -= interval;
+        P.spraySide = -(P.spraySide || 1);
+        const w = P.spraySide < 0 ? rp : rp2;
+        spawnSpray(w[0], w[1], fwdX, fwdZ, rgtX, rgtZ, P.spraySide, power);
+      }
+      if (sprayT > interval) sprayT = 0;
+    } else {
+      sprayT = 0;
+    }
+
     /* engine audio — a six-speed box read off road speed, so the note climbs
        inside a gear and drops on every upshift instead of rising in one sweep */
     const ratio = clamp(spd / perf.maxSpeed, 0, 1.2);
@@ -1324,6 +1400,7 @@ const Game = (() => {
     updateCoinMatrices();
 
     updateParticles(dt);
+    updateSpray(dt);
     if (track && track.sea) {
       track.sea.material.map.offset.y = (time * 0.006) % 1;
       track.sea.material.map.offset.x = (time * 0.003) % 1;

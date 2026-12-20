@@ -22,7 +22,7 @@ const THEMES = {
     hemiSky: 0x2a3550, hemiGround: 0x120f16, hemiInt: 0.40,
     fog: 0x141828, fogNear: 50, fogFar: 620,
     ground: 0x1a1d24, groundTex: 'asphalt', road: 0x9aa0aa, sea: null, night: true,
-    mountain: 0x161a28, propSet: 'city'
+    mountain: 0x161a28, propSet: 'city', wet: true
   }
 };
 
