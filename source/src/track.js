@@ -811,6 +811,7 @@ class Track {
     const mesh = new THREE.Mesh(mergeParts(parts), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
     mesh.renderOrder = -2;
     g.add(mesh);
+    this.mountains = mesh;
   }
 
   _clouds(g, rnd) {

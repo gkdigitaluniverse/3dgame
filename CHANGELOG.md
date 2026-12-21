@@ -2,6 +2,16 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-21 (update 2) — sun glare: sooraj ab lens par flare daalta hai
+- Sky shader sooraj ki disc paint karta hai, par asli camera lens sirf disc nahi dikhata: roshni frame par ek chauda parda daalti hai, ek flat horizontal streak chhodti hai, aur optical centre ke paar teen-chaar halke ghosts bounces karti hai. Woh sab gayab tha — sunset coast par bhi frame sookha lagta tha
+- Ab `#glare` ek 2D layer hai canvas ke upar: core disc, veil, streak aur teen ghosts, sab radial gradients jo har frame `translate3d` se move hote hain. Zero draw calls, koi render target nahi, koi shader change nahi — scene graph bilkul waisa hi hai
+- Flare sirf tab dikhta hai jab sooraj sach mein lens ke saamne ho: `camera.getWorldDirection()` ka dot sun-direction se 0.55 se upar, aur strength `smoothstep` se badhti hai to off-axis sooraj sirf halki dhundh deta hai, disc ke paas poora flare. Fade in 9, fade out 5 lambda par damp hota hai, isliye corner se aate sooraj par pop nahi hota
+- Occlusion asli hai: har 5th frame ek raycast camera se sooraj ki taraf jaata hai aur sirf do bade occluders test karta hai — city ke building instances (`world.bMesh`) aur mountain ring (`track.mountains`). Building ke peeche sooraj hone par flare zero. Isi liye Meridian City mein towers ke beech flare nahi aata, khuli coast par aata hai
+- Rang theme ke `sun` colour se aata hai: coast ka amber sooraj garam flare deta hai, night circuit ka `0x9fc0ff` moon thanda, aur `th.night` par strength 0.55 tak kam. Teen ghosts hain — do sun-tinted, beech ka ek cool blue, jaise asli coating
+- `mix-blend-mode: screen` try kiya par chhod diya: full-screen blend layer ko canvas read-back karna padta hai, software rasteriser par 130 ms/frame vs 2.5 ms plain alpha. Plain alpha hi rakha
+- Files: `source/src/game.js` (`updateGlare`/`glarePaint`/`glareOccluded`), `source/src/index.html`, `source/src/style.css`, plus `this.bMesh`/`this.mountains` expose karne ke liye `world.js` aur `track.js`. Physics, handling, audio, HUD chhue nahi
+- Headless test: menu load, zero console error/pageerror, 240 physics steps bina exception (car 56 m gayi, 95.7 km/h), coast par flare opacity 0.56 tak pahuncha, city mein raycast ne 2 building hits diye aur flare 0 raha
+
 ## 2026-12-21 — wet asphalt spray: Neo Harbour par rear tyres rooster tail udaate hain
 - Neo Harbour ka subtitle "Wet Asphalt" kehta hai, par car ke peeche paani ka koi nishaan nahi tha — geela track sookhe track jaisa hi dikhta tha. Ab theme par ek `wet: true` flag hai (`THEMES.city` aur `METRO_THEME`), aur usi flag se spray chalta hai
 - 50 km/h (~14 m/s) se upar rear tyres se barik mist ka rooster tail uthta hai: boond tyre ke tread se peeche phenki jaati hai, car ke momentum ka 30–48% apne saath le jaati hai, phir hawa mein drag hoke ruk jaati hai — isi wajah se tail bumper ke peeche latakta hai, uske neeche nahi

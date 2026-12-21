@@ -248,6 +248,12 @@ const Game = (() => {
     }
     scene.background = null;
 
+    /* what can stand between the lens and the sun */
+    glare.occl.length = 0;
+    if (world && world.bMesh) glare.occl.push(world.bMesh);
+    if (track && track.mountains) glare.occl.push(track.mountains);
+    glare.on = 0; glare.blocked = false; glare.tick = 0;
+
     /* player car */
     carGroup = buildCar(playerSpec, { headlights: !!env.theme.night });
     carGroup.rotation.order = 'YXZ';
@@ -1280,7 +1286,137 @@ const Game = (() => {
     camera.fov = damp(camera.fov, fovT, 4, dt);
     camera.updateProjectionMatrix();
 
+    updateGlare(dt);
     updateCockpitWheel(ratio);
+  }
+
+  /* ============================================================
+     SUN GLARE — lens flare on the projected sun
+     The sky shader already paints a bright disc where the sun sits,
+     but a camera lens does more than that: the disc bleeds a wide
+     veil over the frame, throws a flat horizontal streak, and
+     bounces a few faint ghosts across the optical centre. All of it
+     is one 2D layer over the canvas, placed from the projected sun,
+     so the GPU cost is zero and the scene graph is untouched.
+     The flare only appears when the sun is really in front of the
+     lens, and a throttled raycast against the buildings and the
+     mountain ring hides it whenever they stand in the way.
+     ============================================================ */
+  const GLARE_IN = 0.55;            /* cos of the widest off-axis angle */
+  const GLARE_T = [1.18, 1.62, 2.30];   /* ghost spacing past the centre */
+  const glare = {
+    root: null, veil: null, streak: null, core: null, ghosts: [],
+    on: 0, tint: -1, occl: [], tick: 0, blocked: false,
+    sun: new THREE.Vector3(), ray: new THREE.Raycaster()
+  };
+  const glV = new THREE.Vector3();
+
+  function glareInit() {
+    if (glare.root) return;
+    glare.root = document.getElementById('glare');
+    if (!glare.root) return;
+    glare.veil = glare.root.querySelector('.glare__veil');
+    glare.streak = glare.root.querySelector('.glare__streak');
+    glare.core = glare.root.querySelector('.glare__core');
+    glare.ghosts = Array.prototype.slice.call(glare.root.querySelectorAll('.glare__ghost'));
+  }
+
+  /* the flare takes the sun's own colour, so the low amber sun of the
+     coast and the pale moon of the night circuit glow differently */
+  function glarePaint(hex) {
+    if (hex === glare.tint) return;
+    glare.tint = hex;
+    const c = new THREE.Color(hex);
+    const r = Math.round(c.r * 255), g = Math.round(c.g * 255), b = Math.round(c.b * 255);
+    const rgba = a => `rgba(${r},${g},${b},${a})`;
+    if (glare.core) glare.core.style.background =
+      `radial-gradient(circle, rgba(255,255,255,.92) 0%, ${rgba(.60)} 13%, ${rgba(.20)} 36%, ${rgba(0)} 70%)`;
+    if (glare.veil) glare.veil.style.background =
+      `radial-gradient(circle, ${rgba(.32)} 0%, ${rgba(.12)} 24%, ${rgba(0)} 58%)`;
+    if (glare.streak) glare.streak.style.background =
+      `radial-gradient(ellipse at center, ${rgba(.55)} 0%, ${rgba(.17)} 30%, ${rgba(0)} 72%)`;
+    const gs = [[r, g, b, .34], [150, 205, 255, .26], [r, g, b, .18]];
+    glare.ghosts.forEach((el, i) => {
+      const s = gs[i] || gs[0];
+      el.style.background =
+        `radial-gradient(circle, rgba(${s[0]},${s[1]},${s[2]},${s[3]}) 0%, ` +
+        `rgba(${s[0]},${s[1]},${s[2]},${s[3] * 0.35}) 48%, rgba(${s[0]},${s[1]},${s[2]},0) 74%)`;
+    });
+  }
+
+  function glareHide() {
+    glareInit();
+    glare.on = 0;
+    glare.blocked = false;
+    glare.tick = 0;
+    if (!glare.root || glare.root.style.visibility === 'hidden') return;
+    glare.root.style.opacity = '0';
+    glare.root.style.visibility = 'hidden';
+  }
+
+  /* only the two big occluders are tested — the city's building instances
+     and the mountain ring — and only every fifth frame, so a raycast never
+     shows up in the frame budget */
+  function glareOccluded() {
+    if (!glare.occl.length) return false;
+    glare.ray.set(camera.position, glare.sun);
+    glare.ray.near = 0.4;
+    glare.ray.far = 3300;
+    return glare.ray.intersectObjects(glare.occl, false).length > 0;
+  }
+
+  function updateGlare(dt) {
+    glareInit();
+    if (!glare.root) return;
+
+    const th = env && env.theme;
+    let target = 0;
+    if (th && th.sunPos) {
+      glare.sun.set(th.sunPos[0], th.sunPos[1], th.sunPos[2]).normalize();
+      camera.getWorldDirection(glV);
+      const dot = glV.dot(glare.sun);
+      if (dot > GLARE_IN) {
+        target = smoothstep(GLARE_IN, 0.995, dot);
+        target *= target;                 /* the veil only peaks near the disc */
+        if (th.night) target *= 0.55;     /* a moon flares, but gently */
+        glarePaint(th.sun);
+      }
+    }
+
+    if (target > 0.02) {
+      if (glare.tick++ % 5 === 0 || glare.blocked) glare.blocked = glareOccluded();
+      if (glare.blocked) target = 0;
+    } else {
+      glare.blocked = false;
+      glare.tick = 0;
+    }
+
+    glare.on = damp(glare.on, target, target > glare.on ? 9 : 5, dt);
+    if (glare.on < 0.004) {
+      if (glare.root.style.visibility !== 'hidden') {
+        glare.root.style.opacity = '0';
+        glare.root.style.visibility = 'hidden';
+      }
+      return;
+    }
+    if (glare.root.style.visibility === 'hidden') glare.root.style.visibility = 'visible';
+
+    /* where the sun lands on screen this frame */
+    glV.copy(glare.sun).multiplyScalar(1400).add(camera.position).project(camera);
+    const W = window.innerWidth, H = window.innerHeight;
+    const sx = (glV.x * 0.5 + 0.5) * W, sy = (-glV.y * 0.5 + 0.5) * H;
+    const o = glare.on;
+    const px = sx.toFixed(1), py = sy.toFixed(1);
+    glare.root.style.opacity = o.toFixed(3);
+    glare.core.style.transform = `translate3d(${px}px,${py}px,0) scale(${(0.82 + 0.30 * o).toFixed(3)})`;
+    glare.veil.style.transform = `translate3d(${px}px,${py}px,0)`;
+    glare.streak.style.transform = `translate3d(${px}px,${py}px,0) scaleX(${(0.70 + 0.50 * o).toFixed(3)})`;
+    const cx = W * 0.5, cy = H * 0.5;
+    for (let i = 0; i < glare.ghosts.length; i++) {
+      const t = GLARE_T[i] || 1.5;
+      glare.ghosts[i].style.transform =
+        `translate3d(${(sx + (cx - sx) * t).toFixed(1)}px,${(sy + (cy - sy) * t).toFixed(1)}px,0)`;
+    }
   }
 
   /* ============================================================
@@ -1439,8 +1575,8 @@ const Game = (() => {
   }
 
   function update(dt) {
-    if (state === 'showroom') { renderShowroom(dt); return; }
-    if (!track && !world) return;
+    if (state === 'showroom') { glareHide(); renderShowroom(dt); return; }
+    if (!track && !world) { glareHide(); return; }
 
     if (state === 'countdown') {
       P.countdown -= dt;

@@ -161,6 +161,7 @@ class OpenWorld {
     bMesh.instanceMatrix.needsUpdate = true;
     if (bMesh.instanceColor) bMesh.instanceColor.needsUpdate = true;
     g.add(bMesh);
+    this.bMesh = bMesh;
 
     this._lamps(g, rnd);
     this._sky(g);

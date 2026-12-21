@@ -54,6 +54,31 @@ html,body{
   transition:opacity .18s ease-out;
 }
 #flash.on{ opacity:1; }
+
+/* sun glare — a lens flare drawn in 2D over the canvas. The children are
+   plain radial gradients moved with a transform, so the whole effect is
+   one composited layer: no draw calls, no render target, no shader.
+   Plain alpha, not mix-blend-mode: screen — a full-screen blend layer has
+   to read the canvas back every frame, and measured 130 ms/frame on a
+   software rasteriser against 2.5 ms for this. */
+#glare{
+  position:absolute; inset:0; pointer-events:none; z-index:3; overflow:hidden;
+  opacity:0; visibility:hidden;
+}
+#glare > div{ position:absolute; left:0; top:0; will-change:transform; }
+.glare__veil{
+  width:88vmax; height:88vmax; margin:-44vmax 0 0 -44vmax; border-radius:50%;
+}
+.glare__core{
+  width:34vmax; height:34vmax; margin:-17vmax 0 0 -17vmax; border-radius:50%;
+}
+.glare__streak{
+  width:130vmax; height:3.4vmax; margin:-1.7vmax 0 0 -65vmax; border-radius:50%;
+}
+.glare__ghost{ border-radius:50%; }
+.glare__ghost.g1{ width:9vmax; height:9vmax; margin:-4.5vmax 0 0 -4.5vmax; }
+.glare__ghost.g2{ width:4.2vmax; height:4.2vmax; margin:-2.1vmax 0 0 -2.1vmax; }
+.glare__ghost.g3{ width:13vmax; height:13vmax; margin:-6.5vmax 0 0 -6.5vmax; }
 /* peripheral speed streaks — soft 2D layer over the 3D view, under the HUD */
 #speedfx{
   position:absolute; inset:0; width:100%; height:100%;
