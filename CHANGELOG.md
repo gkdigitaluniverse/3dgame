@@ -2,6 +2,15 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-22 — raat ke AI cars ab roshni dete hain: traffic aur rivals ke head/tail lamps
+- Din mein traffic theek dikhta hai, par raat mein street ki asli pehchaan uski lights hain — aage jaati gaadi ki do laal tail lamps, saamne se aati gaadi ki safed headlamps. Hamare AI cars ke bodies par lamp boxes painted the, par paint glow nahi karta: 200 m par unlit gaadi ek slab lagti thi jispar do bekaar rectangle chipke hain
+- Har AI car (teeno traffic body types aur race ke rivals) ko ab additive quad pair milta hai — nose par chauda garam-safed wash, peeche chhota gehra laal. Ye bilkul wahi instance matrix use karta hai jo body use karti hai, isliye car ke saath free mein ghoomta, mudta aur lap karta hai
+- Body type ke hisaab se geometry ek hi baar banti hai (`carLightGeo`), phir ek `InstancedMesh` per type — poora traffic 3 extra draw calls, rivals ek. Koi per-car light nahi, koi render target nahi, koi shader patch nahi; day circuits par `addCarLights` null lautata hai to mesh hi nahi banti
+- Quads `FrontSide` hain, ye maine test ke baad badla: pehle `DoubleSide` par nose ke headlamps chase-camera ki height se gaadi ke roof ke upar se jhalak rahe the — peeche se aage ki gaadi ke safed headlamps dikhna galat tha. Ab har pair sirf usi taraf dikhta hai jis taraf asli lens hota hai
+- `fog: false` jaan-boojh kar: asli lights dhundh ko kaat kar door tak jaati hain, isliye Meridian City ki fog mein bhi aage ka laal pair door se padh sakte ho. Blending additive, `depthWrite` off, isliye do lamps aapas mein jod kar bloom jaisa glare dete hain bina post-processing pass ke
+- Files: `source/src/game.js` (`LAMP_MAT`, `carLightGeo`, `addCarLights`, `LAMP_SPEC`, traffic/rival builders aur `updateWorld` ke matrix writes, `clearScene` cleanup), plus `index.html` rebuild. Physics, handling, audio, HUD, day lighting chhue nahi
+- Headless test: menu load, zero console error/pageerror, Neo Harbour par 225 physics steps bina exception, night par 4 lamp meshes (11 instances) car ke saath chalte mile, day coast par 0, open-world Meridian par 3 — sab pass, isliye push kiya
+
 ## 2026-12-21 (update 2) — sun glare: sooraj ab lens par flare daalta hai
 - Sky shader sooraj ki disc paint karta hai, par asli camera lens sirf disc nahi dikhata: roshni frame par ek chauda parda daalti hai, ek flat horizontal streak chhodti hai, aur optical centre ke paar teen-chaar halke ghosts bounces karti hai. Woh sab gayab tha — sunset coast par bhi frame sookha lagta tha
 - Ab `#glare` ek 2D layer hai canvas ke upar: core disc, veil, streak aur teen ghosts, sab radial gradients jo har frame `translate3d` se move hote hain. Zero draw calls, koi render target nahi, koi shader change nahi — scene graph bilkul waisa hi hai

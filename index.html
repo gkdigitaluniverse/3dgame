@@ -3634,6 +3634,8 @@ const Game = (() => {
     if (brakePool) { scene.remove(brakePool); brakePool = null; }
     if (headPool) { scene.remove(headPool); headPool = null; }
     if (steerWheel) { scene.remove(steerWheel); disposeCockpitWheel(steerWheel); steerWheel = null; }
+    if (trafficPool && trafficPool.lights) for (const m of trafficPool.lights) scene.remove(m);
+    if (rivalPool && rivalPool.lightMesh) scene.remove(rivalPool.lightMesh);
     for (const k of ['trafficPool', 'rivalPool', 'coinInst', 'skidInst']) {
       const o = { trafficPool, rivalPool, coinInst, skidInst }[k];
       if (o) { scene.remove(o.mesh || o); }
@@ -3849,12 +3851,55 @@ const Game = (() => {
 
   const TRAFFIC_COLORS = [0xcfd6dd, 0x8d99a6, 0x2d3742, 0xb03a2e, 0x2f5d7c, 0xd9c48c, 0x3f6b4a, 0x6b4a7a, 0xe0e4e8, 0x4a4f57];
 
+  /* ---------- night lamps on the AI cars ----------
+     A night street is read by its lights: the red pair of a car ahead, the
+     white pair of one coming the other way. The instanced bodies carry
+     painted lamp boxes, but paint does not glow — at 200 m an unlit car is a
+     slab with two dead rectangles on it. So every AI car gets an additive
+     quad pair that rides on the same instance matrix as its body: one extra
+     draw call per body type, no per-car light, no render target, and day
+     circuits never build it at all. */
+  const LAMP_MAT = () => new THREE.MeshBasicMaterial({
+    vertexColors: true, blending: THREE.AdditiveBlending, transparent: true,
+    opacity: 0.92, depthWrite: false, toneMapped: false,
+    /* single-sided on purpose: a headlamp quad must not be readable from
+       behind the car (it peeks over the roof at chase-camera height) and a
+       tail lamp quad must not glow through the nose — each pair faces only
+       the side a real lens faces */
+    side: THREE.FrontSide, fog: false
+  });
+
+  function carLightGeo(frontZ, backZ, halfW, y) {
+    const parts = [];
+    for (const s of [1, -1]) {
+      /* headlamp: a wide, low wash of warm white at the nose */
+      parts.push({ geo: new THREE.PlaneGeometry(0.62, 0.24), matrix: TRS(s * halfW, y, frontZ), color: 0xfff2d8 });
+      /* tail lamp: smaller, deeper red, turned to face whoever is behind */
+      parts.push({ geo: new THREE.PlaneGeometry(0.52, 0.18), matrix: TRS(s * halfW, y, backZ, 0, Math.PI, 0), color: 0xff2010 });
+    }
+    return mergeParts(parts);
+  }
+
+  function addCarLights(geo, count, night) {
+    if (!night) return null;
+    const mesh = new THREE.InstancedMesh(geo, LAMP_MAT(), Math.max(1, count));
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  /* lamp footprints per body: [frontZ, backZ, halfWidth, lampY] */
+  const LAMP_SPEC = [[2.16, -2.16, 0.60, 0.72], [1.80, -1.80, 0.58, 0.72], [2.50, -2.50, 0.62, 0.80]];
+
   function buildTraffic() {
     const nT = [7, 10, 13][quality];
     const geos = [trafficGeo(0), trafficGeo(1), trafficGeo(2)];
+    const night = !!(env && env.theme && env.theme.night);
+    const lampGeos = LAMP_SPEC.map(s => carLightGeo(s[0], s[1], s[2], s[3]));
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.42 });
     const counts = [Math.ceil(nT * 0.55), Math.ceil(nT * 0.3), Math.floor(nT * 0.15)];
-    trafficPool = { list: [], meshes: [] };
+    trafficPool = { list: [], meshes: [], lights: [] };
     const rnd = mulberry32(99);
     let idx = 0;
     const lanes = [-4.2, -1.4, 1.4, 4.2];
@@ -3864,10 +3909,12 @@ const Game = (() => {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(mesh);
       trafficPool.meshes.push(mesh);
+      const lmesh = addCarLights(lampGeos[k], counts[k], night);
+      if (lmesh) trafficPool.lights.push(lmesh);
       for (let i = 0; i < counts[k]; i++) {
         const s = 120 + rnd() * (track.length - 260);
         trafficPool.list.push({
-          kind: k, mesh, slot: i,
+          kind: k, mesh, lmesh, slot: i,
           s, lat: lanes[Math.floor(rnd() * lanes.length)] + (rnd() - .5) * 0.6,
           speed: 13 + rnd() * 15,
           targetLat: 0, phase: rnd() * 10,
@@ -3888,10 +3935,16 @@ const Game = (() => {
       rmesh.castShadow = quality > 1;
       scene.add(rmesh);
       rivalPool.mesh = rmesh;
+      /* a rival is a car you are chasing, so its tail lamps are the thing
+         you actually see — same quad pair, one more draw call */
+      const rlmesh = addCarLights(carLightGeo(2.28, -2.28, 0.64, 0.68), nR,
+                                  !!(env && env.theme && env.theme.night));
+      rivalPool.lightMesh = rlmesh;
       const rc = [0xff5a1f, 0x17b8a6, 0xffc93c, 0x2f7fff, 0xff3b8a, 0x9ee83c];
       for (let i = 0; i < nR; i++) {
         const s = 70 + i * 26 + rnd() * 18;
         rivalPool.list.push({
+          lmesh: rlmesh,
           s, lat: [-3.0, 0, 3.0][i % 3], speed: 33 + rnd() * 7 + quality * 1.8,
           targetLat: 0, phase: rnd() * 10, lap: 1, lastS: s, dist: s, name: 'RIVAL ' + (i + 1),
           yaw: 0, x: 0, z: 0, slot: i
@@ -3906,9 +3959,11 @@ const Game = (() => {
   function buildOpenTraffic() {
     const nT = [10, 15, 20][quality];
     const geos = [trafficGeo(0), trafficGeo(1), trafficGeo(2)];
+    const night = !!(env && env.theme && env.theme.night);
+    const lampGeos = LAMP_SPEC.map(s => carLightGeo(s[0], s[1], s[2], s[3]));
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.42 });
     const counts = [Math.ceil(nT * 0.55), Math.ceil(nT * 0.3), Math.floor(nT * 0.15)];
-    trafficPool = { list: [], meshes: [], open: true };
+    trafficPool = { list: [], meshes: [], lights: [], open: true };
     rivalPool = { list: [], mesh: null, count: 0 };
     const rnd = mulberry32(1234);
     for (let k = 0; k < 3; k++) {
@@ -3917,11 +3972,13 @@ const Game = (() => {
       mesh.castShadow = quality > 1;
       scene.add(mesh);
       trafficPool.meshes.push(mesh);
+      const lmesh = addCarLights(lampGeos[k], counts[k], night);
+      if (lmesh) trafficPool.lights.push(lmesh);
       for (let i = 0; i < counts[k]; i++) {
         const rp = world.randomRoadPoint(rnd);
         const dir = rnd() > 0.5 ? 1 : -1;
         trafficPool.list.push({
-          kind: k, mesh, slot: i, axis: rp.axis,
+          kind: k, mesh, lmesh, slot: i, axis: rp.axis,
           fixed: rp.axis === 'z' ? rp.x : rp.z,
           pos: rp.axis === 'z' ? rp.z : rp.x,
           dir, speed: 9 + rnd() * 11, x: rp.x, z: rp.z, yaw: 0
@@ -4906,7 +4963,9 @@ const Game = (() => {
         if (t.pos < -lim) t.pos = lim;
         if (t.axis === 'z') { t.x = t.fixed; t.z = t.pos; t.yaw = t.dir > 0 ? 0 : Math.PI; }
         else { t.x = t.pos; t.z = t.fixed; t.yaw = t.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
-        t.mesh.setMatrixAt(t.slot, TRS(t.x, 0, t.z, 0, t.yaw, 0));
+        const mtx = TRS(t.x, 0, t.z, 0, t.yaw, 0);
+        t.mesh.setMatrixAt(t.slot, mtx);
+        if (t.lmesh) t.lmesh.setMatrixAt(t.slot, mtx);
       }
     } else {
       for (const t of trafficPool.list) {
@@ -4918,10 +4977,13 @@ const Game = (() => {
         t.x = p.x + p.nx * t.lat;
         t.z = p.z + p.nz * t.lat;
         t.yaw = Math.atan2(p.tx, p.tz);
-        t.mesh.setMatrixAt(t.slot, TRS(t.x, 0, t.z, 0, t.yaw, 0));
+        const mtx = TRS(t.x, 0, t.z, 0, t.yaw, 0);
+        t.mesh.setMatrixAt(t.slot, mtx);
+        if (t.lmesh) t.lmesh.setMatrixAt(t.slot, mtx);
       }
     }
     for (const m of trafficPool.meshes) m.instanceMatrix.needsUpdate = true;
+    if (trafficPool.lights) for (const m of trafficPool.lights) m.instanceMatrix.needsUpdate = true;
 
     /* checkpoint gates */
     if (world) {
@@ -4945,9 +5007,12 @@ const Game = (() => {
         r.z = p.z + p.nz * r.lat;
         r.yaw = Math.atan2(p.tx, p.tz);
         r.dist = (r.lap - 1) * track.length + r.s;
-        rivalPool.mesh.setMatrixAt(r.slot, TRS(r.x, 0, r.z, 0, r.yaw, 0));
+        const mtx = TRS(r.x, 0, r.z, 0, r.yaw, 0);
+        rivalPool.mesh.setMatrixAt(r.slot, mtx);
+        if (r.lmesh) r.lmesh.setMatrixAt(r.slot, mtx);
       }
       rivalPool.mesh.instanceMatrix.needsUpdate = true;
+      if (rivalPool.lightMesh) rivalPool.lightMesh.instanceMatrix.needsUpdate = true;
       /* position */
       let pos = 1;
       for (const r of rivalPool.list) if (r.dist > P.dist) pos++;
