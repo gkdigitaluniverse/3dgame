@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-22 (update 2) — cockpit mein rear-view mirror: pichhe ka race ab dikhta hai
+- Cockpit view (camMode 1) aage ka view deta tha aur bas: koi rival poore straight aapki gearbox par baitha rahe aur pata bhi na chale, kyunki pichhe dekhne wala ek hi camera chase cam hai jo aap use nahi kar rahe. Ab windscreen ke top par ek chhota mirror hai jo asli pichhe ka scene dikhata hai
+- Pane ek **live second render** hai: wahi scene, usi eye point se, ek doosre `PerspectiveCamera` se jo apni hi up-axis par 180° ghooma hua hai, aur output ek off-screen `WebGLRenderTarget` (288x96, exactly 3:1 — pane ka shape, isliye picture kabhi squash nahi hoti) mein jaata hai. `cars.js` ka `buildCockpitMirror()` sirf bezel, machined rim, glass aur mount tab banata hai; glass ka `map` wahi buffer hai
+- Mirror left-right reverse karta hai, rear camera khud nahi karta — isliye texture ke UV udte waqt hi flip hote hain (`repeat.x = -1`, `offset.x = 1`). Isse geometry ka winding ulta nahi hota, koi `DoubleSide` ki zaroorat nahi
+- Teen cheezein isse honest aur sasta rakhti hain: (1) pass ke dauraan pane, steering wheel aur player ki apni body chhup jaati hai — overlays `depthTest: false` hain isliye mirror mein sab kuch paint kar dete, aur andar se apni body paint ki deewar hai; (2) shadow map dobara nahi banta — `shadowMap.autoUpdate` pass ke liye band, main pass usi frame ke shadows rakhta hai; (3) sirf cockpit view mein, aur har doosre/teesre frame par (quality 2 → 2, quality 1 → 3, low → 4). Ek frame late mirror, turant mirror se alag nahi dikhta
+- Pane camera ke apne lens se place hota hai (half-frame units), isliye phone portrait aur desktop par frame ka wahi hissa leta hai — aur LAP/TIME chips aur minimap ke beech, kisi HUD block ke neeche nahi
+- Files: `source/src/cars.js` (+71), `source/src/game.js` (+87). Headless Chromium test: menu load, race start, cockpit view, 224 physics steps, zero console error / pageerror
+
 ## 2026-12-22 — raat ke AI cars ab roshni dete hain: traffic aur rivals ke head/tail lamps
 - Din mein traffic theek dikhta hai, par raat mein street ki asli pehchaan uski lights hain — aage jaati gaadi ki do laal tail lamps, saamne se aati gaadi ki safed headlamps. Hamare AI cars ke bodies par lamp boxes painted the, par paint glow nahi karta: 200 m par unlit gaadi ek slab lagti thi jispar do bekaar rectangle chipke hain
 - Har AI car (teeno traffic body types aur race ke rivals) ko ab additive quad pair milta hai — nose par chauda garam-safed wash, peeche chhota gehra laal. Ye bilkul wahi instance matrix use karta hai jo body use karti hai, isliye car ke saath free mein ghoomta, mudta aur lap karta hai

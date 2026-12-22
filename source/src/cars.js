@@ -737,3 +737,74 @@ function disposeCockpitWheel(grp) {
     if (n.material) n.material.dispose();
   });
 }
+
+/* ---------- cockpit rear-view mirror ----------
+   The cockpit view let you look forward and nothing else: a rival could
+   sit on your gearbox for a whole straight and you would never know,
+   because the only camera that faces backwards is the chase cam you are
+   not using. Every cockpit racer solves this with a mirror, so this is a
+   3:1 pane at the top of the windscreen fed by a second camera (see
+   updateCockpitMirror in game.js). The glass is a flat overlay like the
+   wheel — depth test off, fixed draw order — so the roof, the A-pillars
+   and the rear wing can never clip through it.
+   The texture arrives with its U axis reversed: a mirror shows you what
+   is behind *and* reverses it left to right, which the rear camera's own
+   image does not do on its own. */
+function buildCockpitMirror(tex) {
+  const grp = new THREE.Group();
+  grp.visible = false;
+  grp.frustumCulled = false;
+
+  const flat = { transparent: true, opacity: 1, depthTest: false, depthWrite: false };
+
+  if (tex) { tex.repeat.set(-1, 1); tex.offset.set(1, 0); }
+
+  /* bezel: a dark plate a hair larger than the glass, then a machined rim */
+  const bezel = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.07, 0.402),
+    new THREE.MeshBasicMaterial(Object.assign({ color: 0x090c10 }, flat))
+  );
+  bezel.position.z = -0.004;
+  bezel.renderOrder = 904;
+  bezel.frustumCulled = false;
+  grp.add(bezel);
+
+  const rim = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.018, 0.352),
+    new THREE.MeshBasicMaterial(Object.assign({ color: 0x424b56 }, flat))
+  );
+  rim.position.z = -0.002;
+  rim.renderOrder = 905;
+  rim.frustumCulled = false;
+  grp.add(rim);
+
+  /* the glass itself — 1 : 1/3, the shape of the render target */
+  const glassMat = new THREE.MeshBasicMaterial(Object.assign({
+    map: tex || null, color: tex ? 0xffffff : 0x10161d, toneMapped: false
+  }, flat));
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1 / 3), glassMat);
+  glass.renderOrder = 906;
+  glass.frustumCulled = false;
+  grp.add(glass);
+
+  /* mount tab so the pane hangs off the header instead of floating */
+  const mount = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.075, 0.055),
+    new THREE.MeshBasicMaterial(Object.assign({ color: 0x0d1116 }, flat))
+  );
+  mount.position.y = 1 / 6 + 0.024;
+  mount.renderOrder = 903;
+  mount.frustumCulled = false;
+  grp.add(mount);
+
+  grp.userData = { glass, glassMat };
+  return grp;
+}
+
+function disposeCockpitMirror(grp) {
+  if (!grp) return;
+  grp.traverse(n => {
+    if (n.geometry) n.geometry.dispose();
+    if (n.material) n.material.dispose();   /* the render target owns the map */
+  });
+}

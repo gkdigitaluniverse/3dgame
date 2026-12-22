@@ -7,6 +7,8 @@ const Game = (() => {
   let player = null, playerSpec = null, perf = null;
   let carGroup = null, carShadow = null, brakePool = null, headPool = null;
   let steerWheel = null;        // cockpit overlay (camMode 1 only)
+  let cockpitMirror = null;     // rear-view pane in the cockpit view
+  let mirrorCam = null, mirrorRt = null, mirrorFrame = 0;
 
   let trafficPool = null, rivalPool = null;
   let coins = [], coinInst = null;
@@ -94,6 +96,18 @@ const Game = (() => {
 
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(62, 1, 0.4, 5000);
+
+    /* rear-view mirror buffer — the cockpit view renders the scene a
+       second time from the same eye point, aimed backwards, into this.
+       288x96 is 3:1, the pane's own shape, so the picture is never
+       squashed, and it is small enough that the extra pass costs a few
+       thousand pixels of fill rather than a second full frame. */
+    mirrorRt = new THREE.WebGLRenderTarget(288, 96, {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat, depthBuffer: true
+    });
+    mirrorRt.texture.encoding = THREE.sRGBEncoding;
+    mirrorCam = new THREE.PerspectiveCamera(34, 3, 0.4, 2600);
     camera.position.set(0, 6, -12);
     clock = new THREE.Clock();
 
@@ -208,6 +222,7 @@ const Game = (() => {
     if (brakePool) { scene.remove(brakePool); brakePool = null; }
     if (headPool) { scene.remove(headPool); headPool = null; }
     if (steerWheel) { scene.remove(steerWheel); disposeCockpitWheel(steerWheel); steerWheel = null; }
+    if (cockpitMirror) { scene.remove(cockpitMirror); disposeCockpitMirror(cockpitMirror); cockpitMirror = null; }
     if (trafficPool && trafficPool.lights) for (const m of trafficPool.lights) scene.remove(m);
     if (rivalPool && rivalPool.lightMesh) scene.remove(rivalPool.lightMesh);
     for (const k of ['trafficPool', 'rivalPool', 'coinInst', 'skidInst']) {
@@ -276,6 +291,11 @@ const Game = (() => {
        in the other two cameras) */
     steerWheel = buildCockpitWheel(playerSpec);
     scene.add(steerWheel);
+
+    /* the mirror over your shoulder — same deal, one hidden group in the
+       other two cameras, and its texture is the buffer made in init() */
+    cockpitMirror = buildCockpitMirror(mirrorRt ? mirrorRt.texture : null);
+    scene.add(cockpitMirror);
 
     /* the beam the headlights lay on the tarmac — night tracks only, so a
        day circuit never pays for it */
@@ -1345,6 +1365,7 @@ const Game = (() => {
 
     updateGlare(dt);
     updateCockpitWheel(ratio);
+    updateCockpitMirror(aspect, ratio);
   }
 
   /* ============================================================
@@ -1612,6 +1633,72 @@ const Game = (() => {
       env.sun.target.position.set(P.pos.x, 0, P.pos.z);
       env.sun.target.updateMatrixWorld();
     }
+  }
+
+  /* ============================================================
+     COCKPIT REAR-VIEW MIRROR
+     A second camera at the driver's eye, turned 180 degrees about its own
+     up axis, renders the same scene into mirrorRt; the pane built in
+     cars.js shows that buffer. Three things keep it honest and cheap:
+
+     - the pane and the wheel are hidden for the pass (they are overlays
+       with depth test off, so they would otherwise paint over everything
+       in the mirror), and so is the player's own body, which from the
+       inside is a wall of paint;
+     - the shadow map is not redrawn — the main pass owns it, so the
+       extra render reuses this frame's shadows;
+     - it only runs in the cockpit view, and only every second or third
+       frame. A mirror that lags a frame is indistinguishable from one
+       that does not, and the pane is small enough that the missing
+       frames are never visible.
+     ============================================================ */
+  /* anchored left of the minimap and clear of the LAP/TIME chips: 18% of
+     the frame wide, which is about the share a real mirror takes from the
+     driver's eye, and small enough that no HUD block sits under it */
+  const MIRROR_X = -0.42, MIRROR_Y = 0.70, MIRROR_W = 0.36;  /* half-frame units */
+  const MIRROR_Z = -0.62;
+  const mirrorQ = new THREE.Quaternion();
+  const UP_Y = new THREE.Vector3(0, 1, 0);
+
+  function updateCockpitMirror(aspect, ratio) {
+    if (!cockpitMirror || !mirrorRt) return;
+    const on = camMode === 1;
+    if (cockpitMirror.visible !== on) cockpitMirror.visible = on;
+    if (!on) return;
+
+    /* placed from the camera's own lens, so the pane keeps the same
+       share of the frame on a phone in portrait as on a desktop */
+    const halfH = Math.tan(camera.fov * Math.PI / 360) * Math.abs(MIRROR_Z);
+    const halfW = halfH * aspect;
+    cockpitMirror.scale.setScalar(MIRROR_W * halfW);
+    tmpV.set(MIRROR_X * halfW, MIRROR_Y * halfH, MIRROR_Z)
+      .applyQuaternion(camera.quaternion)
+      .add(camera.position);
+    cockpitMirror.position.copy(tmpV);
+    cockpitMirror.quaternion.copy(camera.quaternion);
+
+    const every = quality >= 2 ? 2 : (quality === 1 ? 3 : 4);
+    if ((mirrorFrame++ % every) !== 0) return;
+
+    mirrorQ.setFromAxisAngle(UP_Y, Math.PI);
+    mirrorCam.position.copy(camera.position);
+    mirrorCam.quaternion.copy(camera.quaternion).multiply(mirrorQ);
+    mirrorCam.updateMatrixWorld();
+
+    const carVis = carGroup ? carGroup.visible : false;
+    const wheelVis = steerWheel ? steerWheel.visible : false;
+    if (carGroup) carGroup.visible = false;
+    if (steerWheel) steerWheel.visible = false;
+    cockpitMirror.visible = false;
+    const shadowAuto = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(mirrorRt);
+    renderer.render(scene, mirrorCam);
+    renderer.setRenderTarget(null);
+    renderer.shadowMap.autoUpdate = shadowAuto;
+    if (carGroup) carGroup.visible = carVis;
+    if (steerWheel) steerWheel.visible = wheelVis;
+    cockpitMirror.visible = true;
   }
 
   /* ============================================================
