@@ -158,6 +158,7 @@ const UI = (() => {
       'car-name', 'car-cls', 'car-blurb', 'btn-car', 'car-strip', 'track-list',
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
       'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'spd-shift', 'nitro-fill',
+      'tyre-gauge', 'tyre-fill',
       'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
@@ -246,6 +247,21 @@ const UI = (() => {
     if (dim !== slDim) { slDim = dim; el['spd-shift'].classList.toggle('dim', dim); }
   }
 
+  /* ---------------- tyre temperature ---------------- */
+  /* one bar, bottom to top. Blue = still cold (a couple of corners of work
+     to go), amber = coming in, green = in the working window, which is where
+     the physics gives full grip. */
+  let tyreTone = '';
+  function setTyre(t) {
+    const v = clamp(t || 0, 0, 1);
+    if (el['tyre-fill']) el['tyre-fill'].style.height = (v * 100).toFixed(1) + '%';
+    const tone = v < 0.58 ? 'cold' : (v < 0.85 ? 'warm' : 'opt');
+    if (tone !== tyreTone && el['tyre-gauge']) {
+      tyreTone = tone;
+      el['tyre-gauge'].dataset.tone = tone;
+    }
+  }
+
   let spdRed = false;
   function setSpeed(kmh, gear, limiter = 0) {
     const t = clamp(kmh / SPD_MAX, 0, 1);
@@ -280,6 +296,7 @@ const UI = (() => {
     else gear = String(clamp(P.gear || 1, 1, 6));
     setSpeed(kmh, gear, P.limiter || 0);
     setShiftLights(P.rpm || 0, P.limiter || 0, (P.shiftT || 0) > 0);
+    setTyre(P.tyreTemp);
 
     const nf = el['nitro-fill'];
     const pct = clamp(P.nitro / P.nitroMax, 0, 1);

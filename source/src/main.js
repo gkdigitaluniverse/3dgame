@@ -176,6 +176,8 @@
     startRace(isOpen ? 'open' : mode);
   }
 
+  let tyreHintShown = false;
+
   function startRace(mode) {
     currentMode = mode || 'race';
     SFX.resume();
@@ -299,7 +301,12 @@
   /* ---------------- hooks ---------------- */
   function wireHooks() {
     Game.hooks.onCount = n => UI.message(String(n), null, 620);
-    Game.hooks.onGo = () => { UI.message('GO', null, 700); SFX.whoosh(); };
+    Game.hooks.onGo = () => {
+      UI.message('GO', null, 700); SFX.whoosh();
+      /* the tyres leave the line cold: say it once a session, then let the
+         bar beside the dial do the talking */
+      if (!tyreHintShown) { tyreHintShown = true; UI.toast('COLD TYRES · FIRST LAP IS A WARM-UP', 2400); }
+    };
     Game.hooks.onLap = (lap, t) => {
       const def = Game.track.def;
       if (lap <= def.laps) UI.message('LAP ' + lap, fmtTime(t), 1100);

@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-23 — cold tyres: pehla lap ab warm-up hai, aur dial ke paas tyre temperature bar
+- Grid par tyres ab thande hote hain. Pehle car poore grip ke saath line se nikal jaati thi — asli race mein pehla lap isliye slow hota hai ki tread ko apne working window tak garam hona padta hai. Ab `game.js` ke `stepPlayer` mein ek chhota temperature model hai: speed se heat aati hai, slide (lateral slip) se zyada tez, aur khade rehne par hi thanda hota hai. 0.32 se shuru hokar ~15-20 second ke kaam ke baad working window tak pahunchta hai
+- Grip seedha isi number se bandha hai: `tyreMul = 0.88 + 0.12 × temp` — thande tyre par lateral grip aur braking dono ~8% kam, isliye pehle corner par car thodi "greasy" lagti hai, phir bite aa jaata hai. Corner se corner tak ka farq ab tyre ke haal se aata hai, sirf throttle se nahi
+- Naya HUD element: speedo dial ke bagal ek patli vertical bar (`#tyre-gauge`), neeche se bharti hai — **neela** = thanda, **amber** = aa raha hai, **hari** = working window, jahan physics poora grip deta hai. Bar aur handling ek hi number padhte hain, to jo dikhta hai wahi milta hai
+- Race shuru hote hi ek baar toast aata hai — `COLD TYRES · FIRST LAP IS A WARM-UP` — taaki pehle corner ki slippage bug na lage. Baad ke restarts par bas bar bolti hai
+- Files: `source/src/game.js` (model + grip/brake scaling), `source/src/ui.js` (`setTyre`, hudTick), `source/src/index.html` + `source/src/style.css` (gauge, mobile size), `source/src/main.js` (ek baar ka hint). `index.html` rebuild kiya gaya
+- Test: headless chromium par menu load, zero console error / pageerror, Harbour race mein 420 update steps (= 840 physics sub-steps) bina exception, 137 km/h tak, temp 0.32 → 0.54; Meridian open world mein 260 steps, 80 km/h, koi error nahi
+
 ## 2026-12-22 (update 2) — cockpit mein rear-view mirror: pichhe ka race ab dikhta hai
 - Cockpit view (camMode 1) aage ka view deta tha aur bas: koi rival poore straight aapki gearbox par baitha rahe aur pata bhi na chale, kyunki pichhe dekhne wala ek hi camera chase cam hai jo aap use nahi kar rahe. Ab windscreen ke top par ek chhota mirror hai jo asli pichhe ka scene dikhata hai
 - Pane ek **live second render** hai: wahi scene, usi eye point se, ek doosre `PerspectiveCamera` se jo apni hi up-axis par 180° ghooma hua hai, aur output ek off-screen `WebGLRenderTarget` (288x96, exactly 3:1 — pane ka shape, isliye picture kabhi squash nahi hoti) mein jaata hai. `cars.js` ka `buildCockpitMirror()` sirf bezel, machined rim, glass aur mount tab banata hai; glass ka `map` wahi buffer hai

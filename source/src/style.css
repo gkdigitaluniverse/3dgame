@@ -282,12 +282,35 @@ html,body{
 .shift.flash i.on[data-c="r"]{ animation:slFlash .14s steps(1,end) infinite; }
 @keyframes slFlash{ 50%{ opacity:.12; } }
 @media (prefers-reduced-motion:reduce){ .shift.flash i.on[data-c="r"]{ animation:none; opacity:1; } }
+/* tyre temperature: a slim bar beside the dial, filled from the bottom up —
+   blue while the tread is still cold, amber as it comes in, green once the
+   tyres are in their working window. Same number the physics grips with. */
+.tyre{
+  position:absolute; right:calc(100% + 11px); bottom:26%; width:7px; height:70px;
+  border-radius:4px; background:rgba(6,9,13,.62); border:1px solid var(--line-2);
+  box-shadow:var(--hud-shadow);
+}
+.tyre__lbl{
+  position:absolute; left:50%; transform:translateX(-50%); bottom:calc(100% + 4px);
+  font-family:var(--mono); font-size:7px; letter-spacing:.16em; color:var(--dim);
+  white-space:nowrap;
+}
+.tyre i{
+  position:absolute; left:0; right:0; bottom:0; height:0; border-radius:3px;
+  background:linear-gradient(180deg,#5fa8c7,#2f6f8f);
+  transition:height .16s linear, background .3s linear, box-shadow .3s linear;
+}
+.tyre[data-tone="warm"] i{ background:linear-gradient(180deg,#ffc247,#c98a10); }
+.tyre[data-tone="opt"] i{ background:linear-gradient(180deg,#3ee06a,#1f9c48);
+  box-shadow:0 0 8px rgba(62,224,106,.7); }
 /* rev limiter: the dash goes red while the engine bounces off the redline */
 #spd-arc, .speedo__num, .speedo__gear{ transition:stroke .07s linear, color .07s linear, filter .07s linear, text-shadow .07s linear; }
 #spd-arc.redline{ stroke:#ff2d0f; filter:drop-shadow(0 0 9px rgba(255,60,25,.95)); }
 .speedo__num.redline{ color:#ffd9cf; text-shadow:0 0 26px rgba(255,60,25,.8); }
 .speedo__gear.redline{ color:#ff3b1f; text-shadow:0 0 12px rgba(255,60,25,.85); }
 @media (max-width:520px){ .speedo{ width:128px; height:128px; bottom:calc(var(--safe-b) + 84px); }
+  .tyre{ height:52px; right:calc(100% + 7px); bottom:30%; }
+  .tyre__lbl{ font-size:6px; }
   .speedo__num{ font-size:30px; }
   .shift{ gap:2px; }
   .shift i{ width:3px; height:5px; } }

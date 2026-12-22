@@ -24,6 +24,12 @@ const Game = (() => {
     normal: { lat: 1.00, speed: 1.00, grip: 1.00 },
     pro:    { lat: 0.94, speed: 1.10, grip: 0.88 }
   };
+
+  /* ---- tyre temperature, 0..1 ----
+     TYRE_COLD is where a car sits on the grid, TYRE_COLD_BASE is the floor it
+     cools to when it stands still, TYRE_OPT the top of the working window.
+     Grip is full from TYRE_OPT up, so the bar and the handling agree. */
+  const TYRE_COLD = 0.32, TYRE_COLD_BASE = 0.40, TYRE_OPT = 0.92;
   let mode = 'race';
   let timeScale = 1;
 
@@ -65,6 +71,7 @@ const Game = (() => {
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
     rpm: 0, limiter: 0, limT: 0,
+    tyreTemp: TYRE_COLD, tyreMul: 1,
     kerb: 0, kerbPhase: 0,
     splitT: null, splitI: -1, splitOn: false, splitFromLine: false,
     delta: 0, deltaOn: false
@@ -341,6 +348,7 @@ const Game = (() => {
     P.gates = 0; P.travel = 0; P.lapCd = 0;
     P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
     P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0;
+    P.tyreTemp = TYRE_COLD; P.tyreMul = 1;
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.splitT = new Float32Array(SPLIT_N); P.splitT.fill(-1); P.splitT[0] = 0;
     P.splitI = 0; P.splitOn = true; P.splitFromLine = false;
@@ -819,6 +827,20 @@ const Game = (() => {
     const hand = HANDLING[handlingLevel] || HANDLING.normal;
     const maxS = perf.maxSpeed * hand.speed * (nitroWant ? perf.nitroMul : 1) * (offroad ? 0.60 : 1);
 
+    /* ---- tyre temperature ----
+       A cold tyre is a greasy tyre. Sliding the tread and pushing air past
+       it puts heat in, standing still lets it out again, so the first lap is
+       a warm-up: lateral grip and braking sit a few per cent low until the
+       tyres are up to temperature. The HUD reads the same number. */
+    const spd = Math.abs(vF);
+    /* speed through the tread heats it, a sliding tread heats it faster,
+       and standing still is the only thing that lets it cool right down */
+    const tyreWork = clamp(Math.abs(vS) * 0.25 + spd / perf.maxSpeed, 0, 1);
+    P.tyreTemp = damp(P.tyreTemp, TYRE_COLD_BASE + (1 - TYRE_COLD_BASE) * tyreWork, 0.10, dt);
+    /* full grip from the working window up; ~8% down when stone cold */
+    P.tyreMul = 0.88 + 0.12 * clamp(P.tyreTemp / TYRE_OPT, 0, 1);
+    const tyreMul = P.tyreMul;
+
     /* longitudinal */
     let aF = 0;
     const th = clamp(input.throttle, 0, 1);
@@ -829,7 +851,7 @@ const Game = (() => {
             (nitroWant ? 1.45 : 1) * (offroad ? 0.55 : 1);
     }
     if (br > 0.02) {
-      if (vF > 0.6) aF -= 22 * br;
+      if (vF > 0.6) aF -= 22 * br * tyreMul;
       else aF -= 7 * br;
     }
     if (th <= 0.02 && br <= 0.02) aF -= vF * 0.62;
@@ -851,11 +873,10 @@ const Game = (() => {
 
     /* ---- steering: lateral-grip limited ---- */
     P.steer = damp(P.steer, clamp(input.steer, -1, 1), 9, dt);
-    const spd = Math.abs(vF);
     /* rumble strip is a ribbed ridge: the tyre skips over it instead of
        biting, so lateral grip and drive both drop a little while on it */
     const kerbMul = 1 - 0.10 * P.kerb;
-    const maxLat = perf.maxLat * hand.lat * kerbMul * (input.handbrake ? 0.62 : 1) * (offroad ? 0.62 : 1);
+    const maxLat = perf.maxLat * hand.lat * kerbMul * tyreMul * (input.handbrake ? 0.62 : 1) * (offroad ? 0.62 : 1);
     const blend = clamp(spd / 7, 0, 1);
     const demand = P.steer * maxLat * frontMul * (1 - 0.10 * clamp(spd / perf.maxSpeed, 0, 1));
     let yawRate = (demand / Math.max(spd, 4.5)) * blend;
@@ -866,7 +887,7 @@ const Game = (() => {
     P.yaw -= yawRate * dt;
 
     /* lateral grip */
-    const gripK = perf.grip * hand.grip * rearMul * kerbMul * (input.handbrake ? 0.32 : 1) * (offroad ? 0.55 : 1);
+    const gripK = perf.grip * hand.grip * rearMul * kerbMul * tyreMul * (input.handbrake ? 0.32 : 1) * (offroad ? 0.55 : 1);
     vS *= Math.exp(-gripK * 9 * dt);
 
     /* recompose */
