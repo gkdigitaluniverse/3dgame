@@ -6,6 +6,7 @@
 const SFX = (() => {
   let ctx = null, master = null, bus = null, noiseBuf = null;
   let eng = null, skidN = null, windN = null, nitroN = null, boostOsc = null, kerbN = null, gravelN = null;
+  let rivalN = null;
   let muted = false, started = false;
 
   function makeNoise(seconds = 2) {
@@ -130,6 +131,37 @@ const SFX = (() => {
     wn.connect(wnLP); wnLP.connect(wnG); wnG.connect(bus); wn.start();
     windN = { g: wnG, f: wnLP };
 
+    /* ---- rival car, the one you are racing ----
+       Until now an opponent was silent: it arrived in your mirror as a
+       shape and a tail lamp and nothing else, which is exactly the thing
+       your ear is best at noticing. This is a small engine of its own —
+       two detuned saws and an intake hiss through a tracking low-pass —
+       panned across the stereo field and pitched by a Doppler factor, so
+       a car closing on your flank rises in pitch and volume, then drops
+       as it goes past. One bed only: two rivals' engines fighting each
+       other in the mix just sounds like mush. */
+    const rvO1 = ctx.createOscillator(); rvO1.type = 'sawtooth'; rvO1.frequency.value = 120;
+    const rvO2 = ctx.createOscillator(); rvO2.type = 'sawtooth'; rvO2.frequency.value = 180;
+    rvO2.detune.value = 8;
+    const rvG1 = ctx.createGain(); rvG1.gain.value = 0.55;
+    const rvG2 = ctx.createGain(); rvG2.gain.value = 0.30;
+    const rvLP = ctx.createBiquadFilter(); rvLP.type = 'lowpass';
+    rvLP.frequency.value = 1200; rvLP.Q.value = 2.2;
+    const rvHiss = noiseSource();
+    const rvBP = ctx.createBiquadFilter(); rvBP.type = 'bandpass';
+    rvBP.frequency.value = 2200; rvBP.Q.value = 0.8;
+    const rvHG = ctx.createGain(); rvHG.gain.value = 0.18;
+    const rvG = ctx.createGain(); rvG.gain.value = 0;
+    let rvPan = null;
+    try { if (ctx.createStereoPanner) rvPan = ctx.createStereoPanner(); } catch (e) { rvPan = null; }
+    rvO1.connect(rvG1); rvG1.connect(rvLP);
+    rvO2.connect(rvG2); rvG2.connect(rvLP);
+    rvLP.connect(rvG);
+    rvHiss.connect(rvBP); rvBP.connect(rvHG); rvHG.connect(rvG);
+    if (rvPan) { rvG.connect(rvPan); rvPan.connect(bus); } else { rvG.connect(bus); }
+    rvO1.start(); rvO2.start(); rvHiss.start();
+    rivalN = { o1: rvO1, o2: rvO2, lp: rvLP, g: rvG, pan: rvPan, hiss: rvHG };
+
     /* ---- nitro ---- */
     const nn = noiseSource(); const nnHP = ctx.createBiquadFilter();
     nnHP.type = 'highpass'; nnHP.frequency.value = 900;
@@ -174,6 +206,7 @@ const SFX = (() => {
     if (windN) windN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
     if (kerbN) kerbN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
     if (gravelN) gravelN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+    if (rivalN) rivalN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
   }
   function skid(a) {
     if (!skidN || !ctx) return;
@@ -207,6 +240,62 @@ const SFX = (() => {
     if (!windN || !ctx) return;
     windN.g.gain.setTargetAtTime(Math.min(0.09, s * 0.09), ctx.currentTime, 0.15);
     windN.f.frequency.setTargetAtTime(500 + s * 900, ctx.currentTime, 0.2);
+  }
+  /* rival(dist, closing, pan, revs) — the nearest rival's engine bed
+       dist    metres to that car (0 = alongside)
+       closing m/s the gap is shrinking (negative = it is pulling away)
+       pan     -1 hard left … +1 hard right, from the player's own right axis
+       revs    0…1, its pace, which sets both note and brightness */
+  function rival(dist, closing, pan, revs) {
+    if (!rivalN || !ctx) return;
+    const t = ctx.currentTime;
+    const d = Math.max(0, dist);
+    if (d > 55) { rivalN.g.gain.setTargetAtTime(0, t, 0.12); return; }
+    const rv = Math.min(1, Math.max(0, revs));
+    /* inverse falloff with a floor, so a car alongside reads as "there"
+       and not as a jet going past your ear */
+    const near = 1 / (1 + d * 0.16);
+    rivalN.g.gain.setTargetAtTime(Math.min(0.15, near * 0.15 * (0.5 + rv * 0.7)), t, 0.08);
+    /* Doppler: c / (c - v_toward_listener). Clamped, because a frame hitch
+       or a respawn can hand us an absurd relative speed. */
+    const C = 343;
+    const v = Math.min(70, Math.max(-70, closing));
+    const dop = C / (C - v);
+    const base = 96 + rv * 74;
+    rivalN.o1.frequency.setTargetAtTime(base * dop, t, 0.05);
+    rivalN.o2.frequency.setTargetAtTime(base * 1.5 * dop, t, 0.05);
+    rivalN.lp.frequency.setTargetAtTime(650 + rv * 1500 + near * 900, t, 0.09);
+    rivalN.hiss.gain.setTargetAtTime(0.10 + rv * 0.16, t, 0.1);
+    if (rivalN.pan) {
+      rivalN.pan.pan.setTargetAtTime(Math.min(1, Math.max(-1, pan)), t, 0.06);
+    }
+  }
+  function rivalOff() {
+    if (!rivalN || !ctx) return;
+    rivalN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+  }
+  /* rivalPass — the swoosh of a car going by close: one band of noise whose
+     centre falls from bright to dull, panned to the side it went past on */
+  function rivalPass(side = 0, power = 1) {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    try { _rivalPass(side, power); } catch (e) { }
+  }
+  function _rivalPass(side, power) {
+    const t = ctx.currentTime;
+    const s = noiseSource(false);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(2600, t);
+    bp.frequency.exponentialRampToValueAtTime(480, t + 0.55);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.19 * power, t + 0.07);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+    s.connect(bp); bp.connect(g);
+    let pan = null;
+    try { if (ctx.createStereoPanner) pan = ctx.createStereoPanner(); } catch (e) { pan = null; }
+    if (pan) { pan.pan.value = Math.min(1, Math.max(-1, side)); g.connect(pan); pan.connect(bus); }
+    else { g.connect(bus); }
+    s.start(t); s.stop(t + 0.66);
   }
   function nitro(on, strength = 1) {
     if (!nitroN || !ctx) return;
@@ -317,6 +406,7 @@ const SFX = (() => {
 
   return {
     init, resume, setMuted, isMuted, engine, engineOff, skid, wind, kerb, gravel, nitro,
+    rival, rivalOff, rivalPass,
     coin, crash, beep, click, whoosh, levelUp, shift, pop,
     get ready() { return started; }
   };

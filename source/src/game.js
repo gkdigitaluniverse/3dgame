@@ -349,6 +349,7 @@ const Game = (() => {
     P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
     P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0;
     P.tyreTemp = TYRE_COLD; P.tyreMul = 1;
+    rivalSndCd = 0; SFX.rivalOff();
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.splitT = new Float32Array(SPLIT_N); P.splitT.fill(-1); P.splitT[0] = 0;
     P.splitI = 0; P.splitOn = true; P.splitFromLine = false;
@@ -1566,6 +1567,40 @@ const Game = (() => {
   }
 
   /* ============================================================
+     RIVAL PROXIMITY AUDIO
+     The nearest opponent is the one you can hear: its engine bed rises
+     with distance closing, is pitched by the Doppler factor of the actual
+     relative velocity, and pans to the side it is really on. A rival that
+     goes by close and fast also fires one swoosh, so a pass is an event
+     and not just a dip in the mix.
+     ============================================================ */
+  let rivalSndCd = 0;
+  function updateRivalAudio(dt) {
+    rivalSndCd = Math.max(0, rivalSndCd - dt);
+    if (!rivalPool || !rivalPool.list.length || state !== 'race') { SFX.rivalOff(); return; }
+    let best = null, bestD = 1e9;
+    for (const r of rivalPool.list) {
+      const d = Math.hypot(r.x - P.pos.x, r.z - P.pos.z);
+      if (d < bestD) { bestD = d; best = r; }
+    }
+    if (!best) { SFX.rivalOff(); return; }
+    const d = Math.max(0.001, bestD);
+    const ux = (best.x - P.pos.x) / d, uz = (best.z - P.pos.z) / d;
+    /* rival's own velocity: it runs along its spline tangent at r.speed */
+    const rvx = Math.sin(best.yaw) * best.speed, rvz = Math.cos(best.yaw) * best.speed;
+    /* closing speed = how fast the gap shrinks along the line of sight */
+    const closing = -((rvx - P.vel.x) * ux + (rvz - P.vel.z) * uz);
+    /* side from the player's right axis, so the pan is the side you see */
+    const side = clamp(ux * Math.cos(P.yaw) - uz * Math.sin(P.yaw), -1, 1);
+    const revs = clamp(best.speed / 55, 0.15, 1);
+    SFX.rival(bestD, closing, side, revs);
+    if (bestD < 7 && closing < -8 && rivalSndCd <= 0) {
+      rivalSndCd = 2.2;
+      SFX.rivalPass(side, clamp(Math.abs(closing) / 40, 0.4, 1));
+    }
+  }
+
+  /* ============================================================
      WORLD UPDATE
      ============================================================ */
   function updateWorld(dt) {
@@ -1629,6 +1664,7 @@ const Game = (() => {
       }
       rivalPool.mesh.instanceMatrix.needsUpdate = true;
       if (rivalPool.lightMesh) rivalPool.lightMesh.instanceMatrix.needsUpdate = true;
+      updateRivalAudio(dt);
       /* position */
       let pos = 1;
       for (const r of rivalPool.list) if (r.dist > P.dist) pos++;

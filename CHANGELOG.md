@@ -2,6 +2,15 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-23 (update 2) — rivals ab sunai dete hain: doppler pass-by aur side panning
+- Race mein opponent pehle bilkul chup tha. Uski car mirror mein shape aur tail lamp ban kar aati thi, bas — jabki kaan hi sabse pehle batata hai ki koi aapke flank par aa raha hai. Ab `audio.js` mein ek alag rival engine bed hai: do detuned saws aur intake hiss, tracking low-pass ke saath, jo sirf sabse nazdeek rival ko bajata hai (do engines ka mix mush ho jaata hai)
+- Doppler asli relative velocity se: `dop = 343 / (343 − v_closing)`, v line-of-sight par gap band hone ki speed hai, ±70 m/s par clamp — frame hitch ya respawn se aaya absurd number squeal nahi banata. Peeche se aata rival pitch aur volume dono mein chadhta hai, pass hote hi neeche girta hai
+- Panning `StereoPannerNode` se: side player ke right axis par nikaali jaati hai, to rival jis taraf dikhta hai usi taraf sunai deta hai. Node na ho to bed mono chalta hai, error nahi
+- Pass-by par ek baar `rivalPass` swoosh — noise band 2600 Hz se 480 Hz tak girti hui, usi side pan — taaki overtake ek event lage, sirf bed ka dip na ho. 2.2 s cooldown
+- `engineOff`, race reset aur pause rival bed ko silence karte hain, warna quit karne par engine background mein bhaagta rehta
+- Files: `source/src/audio.js` (rival bed, `rival`, `rivalOff`, `rivalPass`), `source/src/game.js` (`updateRivalAudio`, rival loop se call). `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; race 224 physics frames, phir live AudioContext (`running`) ke saath 127 frames — rival bed har frame chala, koi exception nahi
+
 ## 2026-12-23 — cold tyres: pehla lap ab warm-up hai, aur dial ke paas tyre temperature bar
 - Grid par tyres ab thande hote hain. Pehle car poore grip ke saath line se nikal jaati thi — asli race mein pehla lap isliye slow hota hai ki tread ko apne working window tak garam hona padta hai. Ab `game.js` ke `stepPlayer` mein ek chhota temperature model hai: speed se heat aati hai, slide (lateral slip) se zyada tez, aur khade rehne par hi thanda hota hai. 0.32 se shuru hokar ~15-20 second ke kaam ke baad working window tak pahunchta hai
 - Grip seedha isi number se bandha hai: `tyreMul = 0.88 + 0.12 × temp` — thande tyre par lateral grip aur braking dono ~8% kam, isliye pehle corner par car thodi "greasy" lagti hai, phir bite aa jaata hai. Corner se corner tak ka farq ab tyre ke haal se aata hai, sirf throttle se nahi
