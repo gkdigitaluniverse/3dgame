@@ -1076,9 +1076,10 @@ const Game = (() => {
     }
 
     /* wheel spin */
-    const spin = (vF / playerSpec.shape.wheelR) * dt;
+    const wheelOmega = vF / playerSpec.shape.wheelR;
+    const spin = wheelOmega * dt;
     const visSteer = P.steer * perf.steerMax * (1 / (1 + spd * 0.10));
-    animateWheels(carGroup, spin, -visSteer, P.pitch, P.roll);
+    animateWheels(carGroup, spin, -visSteer, P.pitch, P.roll, wheelOmega);
 
     /* brake lights: the lens brightens with pedal pressure (not a binary
        on/off), blooms into a soft halo, and throws a red pool on the road

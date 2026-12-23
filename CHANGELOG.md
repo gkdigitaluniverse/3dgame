@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-24 — spinning wheels ab smear hote hain, strobe nahi: speed ke saath rim blur
+- Tez chalne par rim ke paanch spoke ulti ghoomti hui star jaisi dikhte the. Wajah simple thi: 160 km/h par tyre har frame ~2.5 rad ghoomta hai (60 fps par), to eye ko rotation nahi, aliasing dikhta hai. Photo mein wheel spokes ek ring mein ghul jaate hain — ab game bhi wahi karta hai
+- `cars.js` mein ek naya `WHEEL_BLUR_TEX`: radial-gradient disc, beech mein transparent (hub saaf rehta hai), spoke zone par sabse dense, bahar kinare par soft fade — taaki plate na lage, sirf smear lage. Disc `steer` group par baithta hai, `spin` par nahi, isliye wo khud kabhi nahi ghoomta
+- Fade seedha angular velocity se: `b = clamp((|ω| − 45) / 95, 0, 1)`, opacity `b × 0.82`. Yaani ~55 km/h tak spokes poore saaf (wahan disc sirf dull karta), ~165 km/h par poori tarah smear. Ek shared material per car, chaar wheels, do discs per wheel — sirf player car par, rival/traffic instanced hain
+- Jab opacity ~0 ho to meshes `visible = false` — ruke hue car par koi extra fill-rate kharch nahi
+- Files: `source/src/cars.js` (`WHEEL_BLUR_TEX`, `makeWheel` ka naya `blurMat` arg, `animateWheels` ka `wheelOmega` arg), `source/src/game.js` (`wheelOmega` pass). `index.html` rebuild kiya gaya
+- Test: headless chromium (low detail), menu load, zero console error / pageerror; race 235 physics frames, car 76 km/h tak gayi, blur material ka opacity 0 se 0.14 tak chadha — koi exception nahi
+
 ## 2026-12-23 (update 2) — rivals ab sunai dete hain: doppler pass-by aur side panning
 - Race mein opponent pehle bilkul chup tha. Uski car mirror mein shape aur tail lamp ban kar aati thi, bas — jabki kaan hi sabse pehle batata hai ki koi aapke flank par aa raha hai. Ab `audio.js` mein ek alag rival engine bed hai: do detuned saws aur intake hiss, tracking low-pass ke saath, jo sirf sabse nazdeek rival ko bajata hai (do engines ka mix mush ho jaata hai)
 - Doppler asli relative velocity se: `dop = 343 / (343 − v_closing)`, v line-of-sight par gap band hone ki speed hai, ±70 m/s par clamp — frame hitch ya respawn se aaya absurd number squeal nahi banata. Peeche se aata rival pitch aur volume dono mein chadhta hai, pass hote hi neeche girta hai
