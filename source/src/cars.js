@@ -582,6 +582,31 @@ function buildCar(spec, opts = {}) {
   halo.frustumCulled = false;
   grp.add(halo);
 
+  /* reverse lamps — two small clear lenses tucked under the tail bar.
+     A reversing lamp is white, not red, and it only comes on while the car
+     is actually rolling backwards (the same moment the dash reads R). They
+     get their own material instead of the shared CarMat one, so lighting
+     them on the player never lights the showroom car's lenses too. */
+  const revMat = simple ? null : new THREE.MeshStandardMaterial({
+    color: 0x24282d, emissive: 0xf0f6ff, emissiveIntensity: 0, toneMapped: false
+  });
+  let revHalo = null;
+  if (!simple) {
+    for (const s of [1, -1]) {
+      const rl = new THREE.Mesh(BOX(W * 0.15, 0.045, 0.045), revMat);
+      rl.position.set(s * W * 0.27, P.tail - 0.125, -hw + 0.006);
+      grp.add(rl);
+    }
+    /* the white bloom the lenses throw into the haze behind the bumper */
+    revHalo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat(0xeaf3ff, 0));
+    revHalo.position.set(0, P.tail - 0.12, -hw - 0.06);
+    revHalo.rotation.y = Math.PI;
+    revHalo.scale.set(W * 0.95, 0.30, 1);
+    revHalo.renderOrder = 4;
+    revHalo.frustumCulled = false;
+    grp.add(revHalo);
+  }
+
   /* exhausts */
   for (const s of [1, -1]) {
     const ex = new THREE.Mesh(CYL(0.05, 0.05, 0.12, 8), M.chrome);
@@ -684,7 +709,7 @@ function buildCar(spec, opts = {}) {
     }
   }
 
-  grp.userData = { spec, wheels, tailLight: tail, tailLight2: tail2, tailGlow: halo, spots, headMat: M.head, tailMat: M.tail, bodyMat: M.body, brakeGlowF, brakeGlowR, brakeBloomF, brakeBloomR, wheelBlurMat, wheelBlurMatR };
+  grp.userData = { spec, wheels, tailLight: tail, tailLight2: tail2, tailGlow: halo, spots, headMat: M.head, tailMat: M.tail, bodyMat: M.body, brakeGlowF, brakeGlowR, brakeBloomF, brakeBloomR, wheelBlurMat, wheelBlurMatR, revMat, revHalo };
   return grp;
 }
 

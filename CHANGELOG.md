@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-25 — reverse lamp: peeche jaate hi tail bar ke neeche white lens jal jaate hain
+- Dash par R to pehle se aata tha, par gaadi peeche karte waqt dikhti kuch nahi thi — asli car mein reverse gear lagte hi bumper ke neeche do safed lens jal jaate hain. Ab game mein bhi wahi hai
+- `cars.js` `buildCar` mein tail bar ke neeche do chhote safed lens (`BOX(W*0.15, 0.045, 0.045)`), dono taraf `±W*0.27` par, aur unke peeche ek white halo plane (wahi `glowMat` gradient jo brake halo use karta hai). Lens ka apna material hai — shared `CarMat` nahi — warna showroom ki gaadi ke lens bhi jal jaate. `grp.userData` mein `revMat` aur `revHalo`
+- `game.js` visual step: `reversing = vF < -0.5` — bilkul wahi threshold jo HUD par R dikhata hai. `P.revVis` `damp(..., 18, dt)` se fade hota hai, `revMat.emissiveIntensity = 0.05 + 2.6 * rv`, halo opacity `rv * (night ? 0.80 : 0.55)`. Standstill par brake dabana abhi bhi reverse nahi hai, to lamp tab tak nahi jalta jab tak car sach mein peeche na chale
+- Brake light se koi takraav nahi: `braking` condition `vF > 0.5` maangti hai, isliye peeche jaate hue laal tail bar chup rehta hai aur safed lamp jalta hai
+- Files: `source/src/cars.js` (reverse lamp lens + halo, userData), `source/src/game.js` (`P.revVis` state + reset, reverse lamp visual step). `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; countdown 220 steps + race ke 660 physics steps bina exception; 55 km/h tak drive, phir brake+reverse — `vF = -10`, `revVis = 1.0` (lamp poori tarah jala), aage chalte waqt `revVis = 0`
+
 ## 2026-12-24 (update 2) — handbrake ab sirf peeche wale pahiye rokta hai: lock aur slide
 - Space (handbrake) dabane par pehle chaaron wheels road speed par ghoomte rehte the — car slide karti thi par tyres jaise kuch hua hi na ho. Asli car mein handbrake cable sirf rear axle pakadti hai: peeche wale pahiye lock ho jaate hain aur slide karte hain, aage wale ghoomte rehte hain. Ab game bhi wahi karta hai
 - `cars.js`: `animateWheels` mein naya `rearLock` arg (0…1). Rear wheel ka spin `spinDelta × (1 − lock)` par chalta hai, front poora. Blur ab axle ke hisaab se do material par hai — `wheelBlurMat` (aage) aur uska clone `wheelBlurMatR` (peeche). Pehle ek hi shared material tha, jo chaaron corner ke liye ek hi opacity rakh sakta tha; locked wheel par smear 0 ho jaata hai aur uske discs `visible = false` ho jaate hain, to ruka hua spoke saaf dikhta hai

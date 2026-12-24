@@ -66,7 +66,7 @@ const Game = (() => {
     nitro: 100, nitroMax: 100, nitroOn: false,
     lap: 1, lastS: 0, dist: 0, position: 1, racers: 1,
     offroad: false, gravel: 0, slip: 0, shake: 0, boostVis: 0,
-    prevVF: 0, pitch: 0, roll: 0, load: 0, brakeHeat: 0,
+    prevVF: 0, pitch: 0, roll: 0, load: 0, brakeHeat: 0, revVis: 0,
     lapTimes: [], lapStart: 0, raceStart: 0, raceTime: 0,
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
@@ -347,7 +347,7 @@ const Game = (() => {
     P.lap = 1; P.lastS = 6; P.dist = 6; P.position = 1;
     P.gates = 0; P.travel = 0; P.lapCd = 0;
     P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
-    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0; P.rearLock = 0;
+    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0; P.rearLock = 0; P.revVis = 0;
     P.tyreTemp = TYRE_COLD; P.tyreMul = 1;
     rivalSndCd = 0; SFX.rivalOff();
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
@@ -1107,6 +1107,17 @@ const Game = (() => {
         brakePool.material.opacity = bv * (night ? 0.60 : 0.32);
       }
     }
+
+    /* reverse lamps: the white lenses under the tail bar light only while
+       the car is really rolling backwards — the same vF < -0.5 the dash
+       uses to show R. Holding the brake at a standstill is not reversing
+       yet, so the lamp waits until the car has actually gone negative.
+       They fade rather than snap, like the brake lights above. */
+    const reversing = vF < -0.5;
+    P.revVis = damp(P.revVis || 0, reversing ? 1 : 0, 18, dt);
+    const rv = P.revVis;
+    if (u.revMat) u.revMat.emissiveIntensity = 0.05 + 2.6 * rv;
+    if (u.revHalo) u.revHalo.material.opacity = rv * (night ? 0.80 : 0.55);
 
     /* ---- brake disc heat ----
        A rotor is a heat sink, not a switch: the pads turn kinetic energy into
