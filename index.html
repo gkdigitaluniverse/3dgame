@@ -3444,11 +3444,16 @@ function buildCar(spec, opts = {}) {
     name: 'wheelBlur', map: WHEEL_BLUR_TEX(), transparent: true, opacity: 0,
     depthWrite: false, side: THREE.DoubleSide
   });
+  /* the rear axle gets its own copy of the smear material: under the
+     handbrake those wheels stop turning, so their blur has to fall to
+     zero while the fronts keep smearing. One shared material could only
+     hold one opacity for all four corners */
+  const wheelBlurMatR = wheelBlurMat ? wheelBlurMat.clone() : null;
   const wheels = [];
   for (let i = 0; i < 4; i++) {
     const front = i < 2;
     const s = (i % 2 === 0) ? -1 : 1;
-    const w = makeWheel(wheelR, 0.27, M, simple, front ? brakeGlowF : brakeGlowR, wheelBlurMat);
+    const w = makeWheel(wheelR, 0.27, M, simple, front ? brakeGlowF : brakeGlowR, front ? wheelBlurMat : wheelBlurMatR);
     const baseX = s * trackW, baseZ = front ? axles[0] : axles[1];
     w.pivot.position.set(baseX, wheelR, baseZ);
     grp.add(w.pivot);
@@ -3480,29 +3485,43 @@ function buildCar(spec, opts = {}) {
     }
   }
 
-  grp.userData = { spec, wheels, tailLight: tail, tailLight2: tail2, tailGlow: halo, spots, headMat: M.head, tailMat: M.tail, bodyMat: M.body, brakeGlowF, brakeGlowR, brakeBloomF, brakeBloomR, wheelBlurMat };
+  grp.userData = { spec, wheels, tailLight: tail, tailLight2: tail2, tailGlow: halo, spots, headMat: M.head, tailMat: M.tail, bodyMat: M.body, brakeGlowF, brakeGlowR, brakeBloomF, brakeBloomR, wheelBlurMat, wheelBlurMatR };
   return grp;
 }
 
-function animateWheels(car, spinDelta, steerAngle, bodyPitch, bodyRoll, wheelOmega) {
+function animateWheels(car, spinDelta, steerAngle, bodyPitch, bodyRoll, wheelOmega, rearLock) {
   const u = car.userData;
   if (!u || !u.wheels) return;
+  /* rearLock 0…1: the handbrake cable has grabbed the rear wheels. They
+     stop turning and slide, so their smear disc fades with the rolling
+     speed that is left (omega × (1 − lock)) instead of the road speed */
+  const lock = clamp(rearLock || 0, 0, 1);
+  const omega = wheelOmega || 0;
   /* spin blur: nothing below ~55 km/h (the spokes are still readable and a
      disc there would just dull them), full smear from ~165 km/h up */
   if (u.wheelBlurMat) {
-    const b = clamp((Math.abs(wheelOmega || 0) - 45) / 95, 0, 1);
+    const b = clamp((Math.abs(omega) - 45) / 95, 0, 1);
     u.wheelBlurMat.opacity = b * 0.82;
     const vis = b > 0.012;
-    if (vis !== u.blurVis) {
-      u.blurVis = vis;
-      for (const w of u.wheels) if (w.blurs) for (const bd of w.blurs) bd.visible = vis;
+    if (vis !== u.blurVisF) {
+      u.blurVisF = vis;
+      for (const w of u.wheels) if (w.front && w.blurs) for (const bd of w.blurs) bd.visible = vis;
+    }
+  }
+  if (u.wheelBlurMatR) {
+    const b = clamp((Math.abs(omega * (1 - lock)) - 45) / 95, 0, 1);
+    u.wheelBlurMatR.opacity = b * 0.82;
+    const vis = b > 0.012;
+    if (vis !== u.blurVisR) {
+      u.blurVisR = vis;
+      for (const w of u.wheels) if (!w.front && w.blurs) for (const bd of w.blurs) bd.visible = vis;
     }
   }
   const roll = bodyRoll || 0, pitch = bodyPitch || 0;
   const cr = Math.cos(roll), sr = Math.sin(roll);
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   for (const w of u.wheels) {
-    w.spin.rotation.x += spinDelta;
+    w.spin.rotation.x += spinDelta * (w.front ? 1 : (1 - lock));
     if (w.front) w.steer.rotation.y = steerAngle;
     if (w.baseX === undefined) continue;
     /* The body rolls into a corner and dives under braking; the tyres
@@ -3742,7 +3761,7 @@ const Game = (() => {
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
     rpm: 0, limiter: 0, limT: 0,
     tyreTemp: TYRE_COLD, tyreMul: 1,
-    kerb: 0, kerbPhase: 0,
+    kerb: 0, kerbPhase: 0, rearLock: 0,
     splitT: null, splitI: -1, splitOn: false, splitFromLine: false,
     delta: 0, deltaOn: false
   };
@@ -4017,7 +4036,7 @@ const Game = (() => {
     P.lap = 1; P.lastS = 6; P.dist = 6; P.position = 1;
     P.gates = 0; P.travel = 0; P.lapCd = 0;
     P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
-    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0;
+    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0; P.rearLock = 0;
     P.tyreTemp = TYRE_COLD; P.tyreMul = 1;
     rivalSndCd = 0; SFX.rivalOff();
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
@@ -4749,7 +4768,13 @@ const Game = (() => {
     const wheelOmega = vF / playerSpec.shape.wheelR;
     const spin = wheelOmega * dt;
     const visSteer = P.steer * perf.steerMax * (1 / (1 + spd * 0.10));
-    animateWheels(carGroup, spin, -visSteer, P.pitch, P.roll, wheelOmega);
+    /* handbrake: the cable grabs the rear wheels only. They lock and
+       slide, while the fronts keep rolling at road speed — a locked tyre
+       is not turning, so its spokes stand still and its blur dies. Only
+       above walking pace; a parked car with the handbrake on is simply
+       standing still */
+    P.rearLock = damp(P.rearLock, (input.handbrake && spd > 1.5) ? 1 : 0, 26, dt);
+    animateWheels(carGroup, spin, -visSteer, P.pitch, P.roll, wheelOmega, P.rearLock);
 
     /* brake lights: the lens brightens with pedal pressure (not a binary
        on/off), blooms into a soft halo, and throws a red pool on the road

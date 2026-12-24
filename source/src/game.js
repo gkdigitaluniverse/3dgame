@@ -72,7 +72,7 @@ const Game = (() => {
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
     rpm: 0, limiter: 0, limT: 0,
     tyreTemp: TYRE_COLD, tyreMul: 1,
-    kerb: 0, kerbPhase: 0,
+    kerb: 0, kerbPhase: 0, rearLock: 0,
     splitT: null, splitI: -1, splitOn: false, splitFromLine: false,
     delta: 0, deltaOn: false
   };
@@ -347,7 +347,7 @@ const Game = (() => {
     P.lap = 1; P.lastS = 6; P.dist = 6; P.position = 1;
     P.gates = 0; P.travel = 0; P.lapCd = 0;
     P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
-    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0;
+    P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0; P.rearLock = 0;
     P.tyreTemp = TYRE_COLD; P.tyreMul = 1;
     rivalSndCd = 0; SFX.rivalOff();
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
@@ -1079,7 +1079,13 @@ const Game = (() => {
     const wheelOmega = vF / playerSpec.shape.wheelR;
     const spin = wheelOmega * dt;
     const visSteer = P.steer * perf.steerMax * (1 / (1 + spd * 0.10));
-    animateWheels(carGroup, spin, -visSteer, P.pitch, P.roll, wheelOmega);
+    /* handbrake: the cable grabs the rear wheels only. They lock and
+       slide, while the fronts keep rolling at road speed — a locked tyre
+       is not turning, so its spokes stand still and its blur dies. Only
+       above walking pace; a parked car with the handbrake on is simply
+       standing still */
+    P.rearLock = damp(P.rearLock, (input.handbrake && spd > 1.5) ? 1 : 0, 26, dt);
+    animateWheels(carGroup, spin, -visSteer, P.pitch, P.roll, wheelOmega, P.rearLock);
 
     /* brake lights: the lens brightens with pedal pressure (not a binary
        on/off), blooms into a soft halo, and throws a red pool on the road

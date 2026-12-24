@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-24 (update 2) — handbrake ab sirf peeche wale pahiye rokta hai: lock aur slide
+- Space (handbrake) dabane par pehle chaaron wheels road speed par ghoomte rehte the — car slide karti thi par tyres jaise kuch hua hi na ho. Asli car mein handbrake cable sirf rear axle pakadti hai: peeche wale pahiye lock ho jaate hain aur slide karte hain, aage wale ghoomte rehte hain. Ab game bhi wahi karta hai
+- `cars.js`: `animateWheels` mein naya `rearLock` arg (0…1). Rear wheel ka spin `spinDelta × (1 − lock)` par chalta hai, front poora. Blur ab axle ke hisaab se do material par hai — `wheelBlurMat` (aage) aur uska clone `wheelBlurMatR` (peeche). Pehle ek hi shared material tha, jo chaaron corner ke liye ek hi opacity rakh sakta tha; locked wheel par smear 0 ho jaata hai aur uske discs `visible = false` ho jaate hain, to ruka hua spoke saaf dikhta hai
+- `game.js`: `P.rearLock` state (reset par 0), aur visual step mein `damp(P.rearLock, (input.handbrake && spd > 1.5) ? 1 : 0, 26, dt)` — lock turant lagta hai aur release par turant chhoot jaata hai; ruki hui car par handbrake ka koi asar nahi
+- Files: `source/src/cars.js` (`wheelBlurMatR`, `makeWheel` ka per-axle blur material, `animateWheels` ka `rearLock` + per-axle blur visibility), `source/src/game.js` (`P.rearLock`, `animateWheels` call). `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; countdown 217 steps + race ke 260 physics steps bina exception (car 102 km/h tak gayi); 108 km/h par handbrake 20 steps — `rearLock = 1`, rear spin 2.8 rad vs front 24 rad, rear blur opacity 0 aur hidden, front blur 0.128 visible; handbrake chhodne par rear wheels phir ghoomne lage (43 rad / 90 steps) aur `rearLock = 0`
+
 ## 2026-12-24 — spinning wheels ab smear hote hain, strobe nahi: speed ke saath rim blur
 - Tez chalne par rim ke paanch spoke ulti ghoomti hui star jaisi dikhte the. Wajah simple thi: 160 km/h par tyre har frame ~2.5 rad ghoomta hai (60 fps par), to eye ko rotation nahi, aliasing dikhta hai. Photo mein wheel spokes ek ring mein ghul jaate hain — ab game bhi wahi karta hai
 - `cars.js` mein ek naya `WHEEL_BLUR_TEX`: radial-gradient disc, beech mein transparent (hub saaf rehta hai), spoke zone par sabse dense, bahar kinare par soft fade — taaki plate na lage, sirf smear lage. Disc `steer` group par baithta hai, `spin` par nahi, isliye wo khud kabhi nahi ghoomta
