@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-26 — coolant gauge: dash par engine temperature bar, thanda engine dikhta hai
+- Kal `P.engTemp` aaya tha (0 = thanda, 1 = garam) par player ko dikhta kuch nahi tha — sirf vapour band hone se andaza hota tha. Ab dial ke bagal, TYRE bar ke theek bagal ek dusri slim bar hai, `ENG` label ke saath
+- `ui.js`: naya `setEng(t)` — `setTyre` ka mirror. Bar neeche se upar bharta hai: neele par thanda (`< 0.55`), amber jab garam ho raha ho (`< 0.9`), green jab up-to-temp (`≥ 0.9`). `hudTick()` mein `setTyre(P.tyreTemp)` ke turant baad `setEng(P.engTemp)`, wahi value jo physics aur vapour use karte hain
+- `index.html`: speedo ke andar `#eng-gauge` / `#eng-fill` div, purane `.tyre` class ko reuse karta hai
+- `style.css`: `.tyre--eng{ right:calc(100% + 24px); }` — ek slot left, chhoti screen par `+18px`; colour states purane `.tyre[data-tone]` se hi aate hain, koi naya gradient nahi
+- Files: `source/src/ui.js`, `source/src/index.html`, `source/src/style.css`. `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; race start, 500 physics steps (250 countdown + 250 race) bina exception ke; `engTemp 0.394` par bar 39.4% bhara aur tone `cold`
+
 ## 2026-12-25 (update 2) — cold start: grid par engine fast-idle karta hai aur tailpipes se safed vapour nikalti hai
 - Tyres pehle se thande hote the, par engine ko kuch pata hi nahi tha — race shuru hote hi gaadi garam engine jaisi hi chalti thi. Asli subah ke cold start mein engine thoda zyada idle par rehta hai aur thandi exhaust se safed bhaap nikalti hai, jab tak wo garam na ho. Ab game mein bhi wahi hai
 - `game.js`: naya `P.engTemp` (0 = thanda, 1 = garam), startRace aur `clearScene` par reset. Warm-up `stepPlayer` mein: idle par dheema (`0.028/s`), throttle aur speed ke saath tez — full throttle par ~10 second, khade rehne par ~35 second. `P.tyreTemp` wale model ke bilkul bagal, wahi style

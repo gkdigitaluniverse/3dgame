@@ -303,6 +303,10 @@ html,body{
 .tyre[data-tone="warm"] i{ background:linear-gradient(180deg,#ffc247,#c98a10); }
 .tyre[data-tone="opt"] i{ background:linear-gradient(180deg,#3ee06a,#1f9c48);
   box-shadow:0 0 8px rgba(62,224,106,.7); }
+/* engine temperature: same slim bar, one slot further left. Blue while the
+   engine is still cold (fast idle + exhaust vapour), amber as it warms,
+   green once it is up to temperature. Reads the same P.engTemp value. */
+.tyre--eng{ right:calc(100% + 24px); }
 /* rev limiter: the dash goes red while the engine bounces off the redline */
 #spd-arc, .speedo__num, .speedo__gear{ transition:stroke .07s linear, color .07s linear, filter .07s linear, text-shadow .07s linear; }
 #spd-arc.redline{ stroke:#ff2d0f; filter:drop-shadow(0 0 9px rgba(255,60,25,.95)); }
@@ -310,6 +314,7 @@ html,body{
 .speedo__gear.redline{ color:#ff3b1f; text-shadow:0 0 12px rgba(255,60,25,.85); }
 @media (max-width:520px){ .speedo{ width:128px; height:128px; bottom:calc(var(--safe-b) + 84px); }
   .tyre{ height:52px; right:calc(100% + 7px); bottom:30%; }
+  .tyre--eng{ right:calc(100% + 18px); }
   .tyre__lbl{ font-size:6px; }
   .speedo__num{ font-size:30px; }
   .shift{ gap:2px; }

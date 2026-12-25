@@ -321,6 +321,10 @@ html,body{
 .tyre[data-tone="warm"] i{ background:linear-gradient(180deg,#ffc247,#c98a10); }
 .tyre[data-tone="opt"] i{ background:linear-gradient(180deg,#3ee06a,#1f9c48);
   box-shadow:0 0 8px rgba(62,224,106,.7); }
+/* engine temperature: same slim bar, one slot further left. Blue while the
+   engine is still cold (fast idle + exhaust vapour), amber as it warms,
+   green once it is up to temperature. Reads the same P.engTemp value. */
+.tyre--eng{ right:calc(100% + 24px); }
 /* rev limiter: the dash goes red while the engine bounces off the redline */
 #spd-arc, .speedo__num, .speedo__gear{ transition:stroke .07s linear, color .07s linear, filter .07s linear, text-shadow .07s linear; }
 #spd-arc.redline{ stroke:#ff2d0f; filter:drop-shadow(0 0 9px rgba(255,60,25,.95)); }
@@ -328,6 +332,7 @@ html,body{
 .speedo__gear.redline{ color:#ff3b1f; text-shadow:0 0 12px rgba(255,60,25,.85); }
 @media (max-width:520px){ .speedo{ width:128px; height:128px; bottom:calc(var(--safe-b) + 84px); }
   .tyre{ height:52px; right:calc(100% + 7px); bottom:30%; }
+  .tyre--eng{ right:calc(100% + 18px); }
   .tyre__lbl{ font-size:6px; }
   .speedo__num{ font-size:30px; }
   .shift{ gap:2px; }
@@ -609,6 +614,9 @@ input[type=range]::-moz-range-thumb{ width:20px; height:20px; border-radius:50%;
       <div class="speedo__gear" id="spd-gear">1</div>
       <div class="tyre" id="tyre-gauge" data-tone="cold" aria-hidden="true">
         <span class="tyre__lbl">TYRE</span><i id="tyre-fill"></i>
+      </div>
+      <div class="tyre tyre--eng" id="eng-gauge" data-tone="cold" aria-hidden="true">
+        <span class="tyre__lbl">ENG</span><i id="eng-fill"></i>
       </div>
     </div>
 
@@ -5775,7 +5783,7 @@ const UI = (() => {
       'car-name', 'car-cls', 'car-blurb', 'btn-car', 'car-strip', 'track-list',
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
       'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'spd-shift', 'nitro-fill',
-      'tyre-gauge', 'tyre-fill',
+      'tyre-gauge', 'tyre-fill', 'eng-gauge', 'eng-fill',
       'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
@@ -5879,6 +5887,19 @@ const UI = (() => {
     }
   }
 
+  /* engine temperature: the same bar read for P.engTemp — blue while the
+     engine is cold, amber while it warms, green when it is up to temp */
+  let engTone = '';
+  function setEng(t) {
+    const v = clamp(t || 0, 0, 1);
+    if (el['eng-fill']) el['eng-fill'].style.height = (v * 100).toFixed(1) + '%';
+    const tone = v < 0.55 ? 'cold' : (v < 0.9 ? 'warm' : 'opt');
+    if (tone !== engTone && el['eng-gauge']) {
+      engTone = tone;
+      el['eng-gauge'].dataset.tone = tone;
+    }
+  }
+
   let spdRed = false;
   function setSpeed(kmh, gear, limiter = 0) {
     const t = clamp(kmh / SPD_MAX, 0, 1);
@@ -5914,6 +5935,7 @@ const UI = (() => {
     setSpeed(kmh, gear, P.limiter || 0);
     setShiftLights(P.rpm || 0, P.limiter || 0, (P.shiftT || 0) > 0);
     setTyre(P.tyreTemp);
+    setEng(P.engTemp);
 
     const nf = el['nitro-fill'];
     const pct = clamp(P.nitro / P.nitroMax, 0, 1);

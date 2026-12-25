@@ -158,7 +158,7 @@ const UI = (() => {
       'car-name', 'car-cls', 'car-blurb', 'btn-car', 'car-strip', 'track-list',
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
       'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'spd-shift', 'nitro-fill',
-      'tyre-gauge', 'tyre-fill',
+      'tyre-gauge', 'tyre-fill', 'eng-gauge', 'eng-fill',
       'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
@@ -262,6 +262,19 @@ const UI = (() => {
     }
   }
 
+  /* engine temperature: the same bar read for P.engTemp — blue while the
+     engine is cold, amber while it warms, green when it is up to temp */
+  let engTone = '';
+  function setEng(t) {
+    const v = clamp(t || 0, 0, 1);
+    if (el['eng-fill']) el['eng-fill'].style.height = (v * 100).toFixed(1) + '%';
+    const tone = v < 0.55 ? 'cold' : (v < 0.9 ? 'warm' : 'opt');
+    if (tone !== engTone && el['eng-gauge']) {
+      engTone = tone;
+      el['eng-gauge'].dataset.tone = tone;
+    }
+  }
+
   let spdRed = false;
   function setSpeed(kmh, gear, limiter = 0) {
     const t = clamp(kmh / SPD_MAX, 0, 1);
@@ -297,6 +310,7 @@ const UI = (() => {
     setSpeed(kmh, gear, P.limiter || 0);
     setShiftLights(P.rpm || 0, P.limiter || 0, (P.shiftT || 0) > 0);
     setTyre(P.tyreTemp);
+    setEng(P.engTemp);
 
     const nf = el['nitro-fill'];
     const pct = clamp(P.nitro / P.nitroMax, 0, 1);
