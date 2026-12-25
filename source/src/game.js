@@ -15,6 +15,7 @@ const Game = (() => {
   let skidInst = null, skidIdx = 0;
   let particles = [], boostFlames = [];
   let sprayPool = [], sprayT = 0;
+  let vapT = 0;                 // cold-start exhaust vapour timer
 
   let state = 'boot';           // boot | menu | showroom | countdown | race | paused | finished
   let quality = 2;
@@ -71,7 +72,7 @@ const Game = (() => {
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
     rpm: 0, limiter: 0, limT: 0,
-    tyreTemp: TYRE_COLD, tyreMul: 1,
+    tyreTemp: TYRE_COLD, tyreMul: 1, engTemp: 0,
     kerb: 0, kerbPhase: 0, rearLock: 0,
     splitT: null, splitI: -1, splitOn: false, splitFromLine: false,
     delta: 0, deltaOn: false
@@ -239,7 +240,7 @@ const Game = (() => {
     trafficPool = rivalPool = coinInst = skidInst = null;
     for (const p of particles) if (p.sprite.parent) scene.remove(p.sprite);
     particles.length = 0;
-    sprayPool.length = 0; sprayT = 0;
+    sprayPool.length = 0; sprayT = 0; vapT = 0;
     coins.length = 0;
     boostFlames.length = 0;
     while (scene.children.length) scene.remove(scene.children[0]);
@@ -348,7 +349,7 @@ const Game = (() => {
     P.gates = 0; P.travel = 0; P.lapCd = 0;
     P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
     P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0; P.rearLock = 0; P.revVis = 0;
-    P.tyreTemp = TYRE_COLD; P.tyreMul = 1;
+    P.tyreTemp = TYRE_COLD; P.tyreMul = 1; P.engTemp = 0; vapT = 0;
     rivalSndCd = 0; SFX.rivalOff();
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.splitT = new Float32Array(SPLIT_N); P.splitT.fill(-1); P.splitT[0] = 0;
@@ -710,17 +711,17 @@ const Game = (() => {
     }, { clamp: true }));
   })();
 
-  function spawnSmoke(x, z, color = 0xdddddd, size = 1.6, life = 0.8, vy = 0.9, vx = 0, vz = 0) {
+  function spawnSmoke(x, z, color = 0xdddddd, size = 1.6, life = 0.8, vy = 0.9, vx = 0, vz = 0, op = 0.55) {
     if (particles.length > 70) return;
     const m = new THREE.SpriteMaterial({
-      map: smokeTex(), color, transparent: true, opacity: 0.55,
+      map: smokeTex(), color, transparent: true, opacity: op,
       depthWrite: false, blending: THREE.NormalBlending
     });
     const sp = new THREE.Sprite(m);
     sp.position.set(x, 0.5, z);
     sp.scale.set(size, size, 1);
     scene.add(sp);
-    particles.push({ sprite: sp, life, max: life, vy, size, vx, vz });
+    particles.push({ sprite: sp, life, max: life, vy, size, vx, vz, op });
   }
 
   /* exhaust afterfire — a short orange flash out of both tailpipes; reuses
@@ -730,6 +731,28 @@ const Game = (() => {
       spawnSmoke(P.pos.x - fwdX * 2.15 + rgtX * 0.34 * s,
                  P.pos.z - fwdZ * 2.15 + rgtZ * 0.34 * s,
                  0xff7a2a, 0.55 * power, 0.22, 0.55, -fwdX * 1.2, -fwdZ * 1.2);
+    }
+  }
+
+  /* ---------- cold-start exhaust vapour ----------
+     A stone-cold engine steams a little at the tailpipes until it is up to
+     temperature — the same warm-up the tyres already have. Only the first
+     few seconds of a race: the puffs thin out as P.engTemp climbs, and the
+     same number lifts the idle (fast idle) in stepPlayer. */
+  function coldVapour(dt, spd) {
+    const cold = 1 - clamp(P.engTemp / 0.75, 0, 1);
+    if (cold <= 0.02 || spd > 9) { vapT = 0; return; }
+    vapT += dt;
+    if (vapT < 0.11) return;
+    vapT = 0;
+    const fwdX = Math.sin(P.yaw), fwdZ = Math.cos(P.yaw);
+    const rgtX = Math.cos(P.yaw), rgtZ = -Math.sin(P.yaw);
+    for (const s of [1, -1]) {
+      spawnSmoke(P.pos.x - fwdX * 2.5 + rgtX * 0.34 * s,
+                 P.pos.z - fwdZ * 2.5 + rgtZ * 0.34 * s,
+                 0xeef5fd, 0.50 + 0.40 * cold, 0.9, 0.9,
+                 P.vel.x * 0.25 - fwdX * 0.8, P.vel.z * 0.25 - fwdZ * 0.8,
+                 0.46 * cold);
     }
   }
 
@@ -804,7 +827,7 @@ const Game = (() => {
       p.sprite.position.x += p.vx * dt;
       p.sprite.position.z += p.vz * dt;
       p.sprite.position.y += p.vy * dt;
-      p.sprite.material.opacity = 0.55 * (1 - t);
+      p.sprite.material.opacity = (p.op === undefined ? 0.55 : p.op) * (1 - t);
       const s = p.size * (1 + t * 1.8);
       p.sprite.scale.set(s, s, 1);
     }
@@ -841,6 +864,12 @@ const Game = (() => {
     /* full grip from the working window up; ~8% down when stone cold */
     P.tyreMul = 0.88 + 0.12 * clamp(P.tyreTemp / TYRE_OPT, 0, 1);
     const tyreMul = P.tyreMul;
+
+    /* engine warm-up: idling warms it slowly, load warms it fast. This is
+       what makes the start of a race a cold start — fast idle and a little
+       exhaust vapour until P.engTemp reaches 1 (about 10 s of driving) */
+    P.engTemp = Math.min(1, P.engTemp + dt * (0.028 + 0.075 * clamp(input.throttle, 0, 1) * (0.4 + spd / perf.maxSpeed)));
+    coldVapour(dt, spd);
 
     /* longitudinal */
     let aF = 0;
@@ -1234,6 +1263,9 @@ const Game = (() => {
        and climbed again while the car sat flat out in top gear */
     const gLocal = clamp(gearRaw - (gear - 1), 0, 1);
     let rpm = clamp(0.18 + gLocal * 0.82, 0, 1);
+    /* cold fast idle: while the engine is still cold the throttle rests a
+       touch open, so the needle and the note sit above warm idle */
+    if (spd < 4 && th <= 0.02) rpm = clamp(rpm + (1 - P.engTemp) * 0.11, 0, 1);
 
     /* rev limiter — the engine cannot keep pulling past the redline: the note
        bounces off it and the torque cuts in and out, so top speed arrives as a
@@ -1817,6 +1849,8 @@ const Game = (() => {
         SFX.beep(true);
         if (hooks.onGo) hooks.onGo();
       }
+      /* the engine is already cold on the grid, so it steams while you wait */
+      coldVapour(dt, 0);
       updateCamera(dt);
       updateWorld(dt);
       renderer.render(scene, camera);

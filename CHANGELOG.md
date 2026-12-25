@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-25 (update 2) — cold start: grid par engine fast-idle karta hai aur tailpipes se safed vapour nikalti hai
+- Tyres pehle se thande hote the, par engine ko kuch pata hi nahi tha — race shuru hote hi gaadi garam engine jaisi hi chalti thi. Asli subah ke cold start mein engine thoda zyada idle par rehta hai aur thandi exhaust se safed bhaap nikalti hai, jab tak wo garam na ho. Ab game mein bhi wahi hai
+- `game.js`: naya `P.engTemp` (0 = thanda, 1 = garam), startRace aur `clearScene` par reset. Warm-up `stepPlayer` mein: idle par dheema (`0.028/s`), throttle aur speed ke saath tez — full throttle par ~10 second, khade rehne par ~35 second. `P.tyreTemp` wale model ke bilkul bagal, wahi style
+- Vapour: naya `coldVapour(dt, spd)` — jab tak `engTemp < 0.75` aur car ~32 km/h se neeche ho, har ~0.11 s par dono tailpipes se ek halka safed puff (`0xeef5fd`, chhota size, `0.46 × cold` opacity, peeche ki taraf dhakelta hua). Wahi purana smoke pool use hota hai, isliye GPU par kuch naya nahi; `spawnSmoke` ko ek optional `op` param mila (default 0.55, purane call sites waise hi) aur `updateParticles` ab `p.op` padhta hai. Countdown mein bhi emit hota hai (`update` ke countdown branch se call), to grid par khade waqt bhi bhaap dikhti hai
+- Fast idle: `rpm` mein `spd < 4` aur throttle band hone par `(1 − engTemp) × 0.11` add hota hai — thande engine ka idle note aur shift-light ladder dono thoda upar, garam hote hi wapas 0.18 par
+- Files: `source/src/game.js` (`P.engTemp`, `vapT`, `coldVapour`, `spawnSmoke` ka `op`, fast idle, countdown call, reset). `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; countdown 180 steps — 14-16 vapour sprites car ke tail ke paas; race 120 steps full throttle — 53 km/h, `engTemp 0.158`, sprites 0 (speed par vapour band); `engTemp = 1` par warm idle `rpm 0.18` vs cold idle `0.288`, koi exception nahi
+
 ## 2026-12-25 — reverse lamp: peeche jaate hi tail bar ke neeche white lens jal jaate hain
 - Dash par R to pehle se aata tha, par gaadi peeche karte waqt dikhti kuch nahi thi — asli car mein reverse gear lagte hi bumper ke neeche do safed lens jal jaate hain. Ab game mein bhi wahi hai
 - `cars.js` `buildCar` mein tail bar ke neeche do chhote safed lens (`BOX(W*0.15, 0.045, 0.045)`), dono taraf `±W*0.27` par, aur unke peeche ek white halo plane (wahi `glowMat` gradient jo brake halo use karta hai). Lens ka apna material hai — shared `CarMat` nahi — warna showroom ki gaadi ke lens bhi jal jaate. `grp.userData` mein `revMat` aur `revHalo`
