@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-27 — barrier scrape: deewar se takraane par chingariyan udti hain
+- Pehle wall hit sirf dhool ka puff deta tha — ek steel barrier se 100 km/h par takrane ka asar dikhne mein kuch bhi khaas nahi tha. Ab contact point se chhoti hot metal chips ka ek fan udta hai: wall ke normal ki taraf bahar, car ke apne momentum ka ek hissa saath, aur thoda spread, taaki do chips ek hi line par na jaayein
+- `game.js`: naya `sparkPool` (sprite pool, cap 56) `sprayPool` ke bilkul bagal. Har spark additive sprite hai — `sparkTex` ek 32px radial gradient, beech safed, kinare par orange. Gravity `-14 m/s²` se girta hai, tarmac par ek baar skip karta hai, aur `0.20–0.48 s` mein thanda ho kar laal ho jaata hai (`color.setRGB(1, 0.90−0.55t, 0.75−0.65t)`, opacity `1 − t²`) — impact jaisa flash, aag ka gola nahi
+- Taakat impact ki speed se: `pw = clamp((vn − 3) / 20, 0, 1)` — 5 se 17 spark. Halka brush (~11 km/h se neeche wall ki taraf) par sirf purana dhool, koi spark nahi. Sirf barrier ginti hai; car-to-car takraav bodywork hai, wahan spark nahi
+- `wallHit(vn)` ab optional contact point aur outward normal leta hai; `stepPlayer` ka wall clamp use `P.pos + normal × sgn × 1.02` (aadhi body-width, bumper ki oonchai 0.46) deta hai. `clearScene` pool saaf karta hai, `updateWorld` mein `updateSparks(dt)`, aur test ke liye `Game.sparks` getter
+- Files: `source/src/game.js`. `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; countdown 232 steps + race 220 physics steps bina exception ke (86 km/h); wall par 22 m/s se takraane par `sparks` 16 tak pahuncha aur 60 frames mein 0 ho gaya; 1.5 m/s ke halke brush par 0 spark
+
 ## 2026-12-26 (update 2) — slipstream: rival ke wake mein drag kam, HUD par SLIPSTREAM tag
 - Pehle tow ka koi asar nahi tha: kitna bhi chipak kar chalo, hawa wahi rehti thi. Ab `stepPlayer` har rival ke liye dekhta hai — car ke saamne 3 se 26 m, side se 2.4 m ke andar — aur wake ki taakat distance aur lateral offset ke saath girti hai. `P.draft` (0..1) smooth hota hai: wake mein ghusne par tezi se (λ 6), nikalne par dheere (λ 2.2), taaki bubble ke kinare par tag flicker na kare
 - Asar aero drag par, free power par nahi: `maxS` mein +3.5% aur accel ka `0.70 * t^1.8` drag term 30% tak kam (`1 - 0.30 * draft`). Sirf race mode ke rivals ginte hain — traffic bahut dheema hai aur open world mein koi wake nahi; 30% top speed se neeche tow shuru hi nahi hota

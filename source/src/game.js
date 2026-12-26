@@ -15,6 +15,7 @@ const Game = (() => {
   let skidInst = null, skidIdx = 0;
   let particles = [], boostFlames = [];
   let sprayPool = [], sprayT = 0;
+  let sparkPool = [];           // wall-contact sparks (additive sprites)
   let vapT = 0;                 // cold-start exhaust vapour timer
 
   let state = 'boot';           // boot | menu | showroom | countdown | race | paused | finished
@@ -240,6 +241,11 @@ const Game = (() => {
     trafficPool = rivalPool = coinInst = skidInst = null;
     for (const p of particles) if (p.sprite.parent) scene.remove(p.sprite);
     particles.length = 0;
+    for (const p of sparkPool) {
+      if (p.sprite.parent) scene.remove(p.sprite);
+      p.sprite.material.dispose();
+    }
+    sparkPool.length = 0;
     sprayPool.length = 0; sprayT = 0; vapT = 0;
     coins.length = 0;
     boostFlames.length = 0;
@@ -810,6 +816,75 @@ const Game = (() => {
     }
   }
 
+  /* ---------- wall-contact sparks ----------
+     A car that touches a steel barrier at speed does not just bounce: the
+     panel edge scrapes and chips of hot metal fly off along the wall and
+     back along the car. They are tiny, additive, they fall under gravity
+     and cool from white-hot to dull red inside about a third of a second —
+     so the burst reads as an impact, not as a firework. Only the wall
+     emits them; a car-to-car bump is soft bodywork and stays dust-only. */
+  const sparkTex = (() => {
+    let t = null;
+    return () => t || (t = makeTex(32, 32, (x, w, h) => {
+      const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(.3, 'rgba(255,226,160,.95)');
+      g.addColorStop(1, 'rgba(255,130,20,0)');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+    }, { clamp: true }));
+  })();
+
+  function spawnSparks(x, y, z, nx, nz, power) {
+    const n = Math.round(5 + power * 12);
+    for (let i = 0; i < n; i++) {
+      if (sparkPool.length >= 56) return;
+      const m = new THREE.SpriteMaterial({
+        map: sparkTex(), color: 0xffe8c0, transparent: true, opacity: 1,
+        depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+      });
+      const sp = new THREE.Sprite(m);
+      sp.position.set(x, y + (Math.random() - .5) * 0.25, z);
+      const size = 0.07 + Math.random() * 0.10;
+      sp.scale.set(size, size, 1);
+      scene.add(sp);
+      /* out along the wall normal, a slice of the car's own momentum (the
+         chips keep some of the speed they were scraped off at), and a
+         spread so no two fly the same line */
+      const out = (1.5 + Math.random() * 5.5) * (0.45 + power);
+      const life = 0.20 + Math.random() * 0.28;
+      sparkPool.push({
+        sprite: sp, life, max: life, size,
+        vx: nx * out + P.vel.x * 0.30 + (Math.random() - .5) * 3.5,
+        vz: nz * out + P.vel.z * 0.30 + (Math.random() - .5) * 3.5,
+        vy: 1.0 + Math.random() * 4.0
+      });
+    }
+  }
+
+  function updateSparks(dt) {
+    const drag = Math.pow(0.30, dt);
+    for (let i = sparkPool.length - 1; i >= 0; i--) {
+      const p = sparkPool[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        scene.remove(p.sprite); p.sprite.material.dispose();
+        sparkPool.splice(i, 1); continue;
+      }
+      const t = 1 - p.life / p.max;
+      p.vy -= 14 * dt;                       /* a chip of metal falls, it does not float */
+      p.vx *= drag; p.vz *= drag;
+      const pos = p.sprite.position;
+      pos.x += p.vx * dt; pos.z += p.vz * dt; pos.y += p.vy * dt;
+      if (pos.y < 0.03) {                    /* hits the tarmac and skips once */
+        pos.y = 0.03; p.vy = -p.vy * 0.32; p.vx *= 0.55; p.vz *= 0.55;
+      }
+      p.sprite.material.color.setRGB(1, 0.90 - 0.55 * t, 0.75 - 0.65 * t);
+      p.sprite.material.opacity = 1 - t * t;
+      const s = p.size * (1 - 0.55 * t);
+      p.sprite.scale.set(s, s, 1);
+    }
+  }
+
   function updateParticles(dt) {
     /* puffs carry the momentum they were born with, then drag out — so drift
        smoke trails behind the car instead of hovering over it */
@@ -979,7 +1054,11 @@ const Game = (() => {
           P.vel.x -= pr.nx * vn * 1.45;
           P.vel.z -= pr.nz * vn * 1.45;
           P.vel.multiplyScalar(0.78);
-          wallHit(Math.abs(vn));
+          /* the barrier sits on the outside of the car, so the contact
+             point is half a body-width off the centreline, at bumper
+             height; the outward normal is the track normal times sgn */
+          wallHit(Math.abs(vn), P.pos.x + pr.nx * sgn * 1.02, P.pos.z + pr.nz * sgn * 1.02,
+                  pr.nx * sgn, pr.nz * sgn);
         }
       }
       const s = pr.s;
@@ -1368,13 +1447,20 @@ const Game = (() => {
     }
   }
 
-  function wallHit(vn) {
+  function wallHit(vn, cx, cz, nx, nz) {
     if (P.crashCd > 0) return;
     P.crashCd = 0.45;
     P.shake = 0.4;
     SFX.crash(clamp(vn / 30, 0.25, 0.9));
     if (hooks.onWall) hooks.onWall(vn);
     for (let i = 0; i < 3; i++) spawnSmoke(P.pos.x, P.pos.z, 0xffe0a0, 0.9, 0.35, 1.2);
+    /* a real barrier scrape throws metal, not just dust: the harder the
+       hit, the wider the fan of chips. A gentle brush (under ~11 km/h into
+       the wall) only puffs the dust above */
+    if (cx !== undefined) {
+      const pw = clamp((vn - 3) / 20, 0, 1);
+      if (pw > 0) spawnSparks(cx, 0.46, cz, nx, nz, pw);
+    }
   }
 
   /* ============================================================
@@ -1759,6 +1845,7 @@ const Game = (() => {
 
     updateParticles(dt);
     updateSpray(dt);
+    updateSparks(dt);
     if (track && track.sea) {
       track.sea.material.map.offset.y = (time * 0.006) % 1;
       track.sea.material.map.offset.x = (time * 0.003) % 1;
@@ -1925,6 +2012,7 @@ const Game = (() => {
       return { track: splitBestTrack, lapT: bestLapT, s: Array.from(splitBest) };
     },
     get headPool() { return headPool; },
+    get sparks() { return sparkPool.length; },
     get camMode() { return camMode; }
   };
 })();
