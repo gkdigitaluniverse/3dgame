@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-26 (update 2) — slipstream: rival ke wake mein drag kam, HUD par SLIPSTREAM tag
+- Pehle tow ka koi asar nahi tha: kitna bhi chipak kar chalo, hawa wahi rehti thi. Ab `stepPlayer` har rival ke liye dekhta hai — car ke saamne 3 se 26 m, side se 2.4 m ke andar — aur wake ki taakat distance aur lateral offset ke saath girti hai. `P.draft` (0..1) smooth hota hai: wake mein ghusne par tezi se (λ 6), nikalne par dheere (λ 2.2), taaki bubble ke kinare par tag flicker na kare
+- Asar aero drag par, free power par nahi: `maxS` mein +3.5% aur accel ka `0.70 * t^1.8` drag term 30% tak kam (`1 - 0.30 * draft`). Sirf race mode ke rivals ginte hain — traffic bahut dheema hai aur open world mein koi wake nahi; 30% top speed se neeche tow shuru hi nahi hota
+- `ui.js`: `hudTick()` mein `P.draft > 0.25` par `#tow` chip ko `.on`; `index.html` mein nitro bar ke upar naya `#tow` element; `style.css` mein `.tow` — chhota neela tag, upar ki taraf arrow, `--hud-shadow` aur mono font purane HUD se hi
+- Files: `source/src/game.js`, `source/src/ui.js`, `source/src/index.html`, `source/src/style.css`. `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; race start, 572 physics steps bina exception ke; rival 12 m aage rakhne par `P.draft ≈ 0.33` aur chip on, rival hatane par `0.0005` aur chip off
+
 ## 2026-12-26 — coolant gauge: dash par engine temperature bar, thanda engine dikhta hai
 - Kal `P.engTemp` aaya tha (0 = thanda, 1 = garam) par player ko dikhta kuch nahi tha — sirf vapour band hone se andaza hota tha. Ab dial ke bagal, TYRE bar ke theek bagal ek dusri slim bar hai, `ENG` label ke saath
 - `ui.js`: naya `setEng(t)` — `setTyre` ka mirror. Bar neeche se upar bharta hai: neele par thanda (`< 0.55`), amber jab garam ho raha ho (`< 0.9`), green jab up-to-temp (`≥ 0.9`). `hudTick()` mein `setTyre(P.tyreTemp)` ke turant baad `setEng(P.engTemp)`, wahi value jo physics aur vapour use karte hain

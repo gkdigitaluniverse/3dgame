@@ -73,7 +73,7 @@ const Game = (() => {
     gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
     rpm: 0, limiter: 0, limT: 0,
     tyreTemp: TYRE_COLD, tyreMul: 1, engTemp: 0,
-    kerb: 0, kerbPhase: 0, rearLock: 0,
+    kerb: 0, kerbPhase: 0, rearLock: 0, draft: 0,
     splitT: null, splitI: -1, splitOn: false, splitFromLine: false,
     delta: 0, deltaOn: false
   };
@@ -349,7 +349,7 @@ const Game = (() => {
     P.gates = 0; P.travel = 0; P.lapCd = 0;
     P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
     P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0; P.rearLock = 0; P.revVis = 0;
-    P.tyreTemp = TYRE_COLD; P.tyreMul = 1; P.engTemp = 0; vapT = 0;
+    P.tyreTemp = TYRE_COLD; P.tyreMul = 1; P.engTemp = 0; P.draft = 0; vapT = 0;
     rivalSndCd = 0; SFX.rivalOff();
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.splitT = new Float32Array(SPLIT_N); P.splitT.fill(-1); P.splitT[0] = 0;
@@ -849,7 +849,34 @@ const Game = (() => {
     const offroad = P.offroad;
 
     const hand = HANDLING[handlingLevel] || HANDLING.normal;
-    const maxS = perf.maxSpeed * hand.speed * (nitroWant ? perf.nitroMul : 1) * (offroad ? 0.60 : 1);
+
+    /* ---- slipstream ----
+       A car sitting in another car's wake sees less air: the low-pressure
+       bubble behind a rival cuts drag, so the tow is strongest directly
+       behind it and dies off with distance and with sideways offset. Only
+       rivals count — traffic is too slow to leave a wake worth having, and
+       an open-world run has none at all. The 0.30 in the acceleration line
+       below is the share of the aero drag the wake takes away at full
+       strength, so the tow is a drag cut and never free engine power. */
+    let draftT = 0;
+    if (rivalPool && rivalPool.list.length && Math.abs(vF) > perf.maxSpeed * 0.30) {
+      for (const r of rivalPool.list) {
+        const dx = r.x - P.pos.x, dz = r.z - P.pos.z;
+        const ahead = dx * fwdX + dz * fwdZ;
+        if (ahead < 3 || ahead > 26) continue;
+        const lat = Math.abs(dx * rgtX + dz * rgtZ);
+        if (lat > 2.4) continue;
+        const st = (1 - (ahead - 3) / 23) * (1 - lat / 2.4);
+        if (st > draftT) draftT = st;
+      }
+    }
+    /* builds quickly as the nose enters the wake, bleeds off slowly when it
+       pulls out, so the tow does not flicker at the edge of the bubble */
+    P.draft = damp(P.draft || 0, draftT, draftT > (P.draft || 0) ? 6 : 2.2, dt);
+    const draft = P.draft;
+
+    const maxS = perf.maxSpeed * hand.speed * (nitroWant ? perf.nitroMul : 1) * (offroad ? 0.60 : 1) *
+                 (1 + 0.035 * draft);
 
     /* ---- tyre temperature ----
        A cold tyre is a greasy tyre. Sliding the tread and pushing air past
@@ -877,7 +904,9 @@ const Game = (() => {
     const br = clamp(input.brake, 0, 1);
     if (th > 0.02) {
       const t = clamp(vF / maxS, 0, 1);
-      aF += perf.accel * hand.speed * th * (1 - 0.70 * Math.pow(t, 1.8)) *
+      /* in a tow the air is thinner: the slipstream is felt as the aero
+         drag fall-off softening, not as free engine power */
+      aF += perf.accel * hand.speed * th * (1 - 0.70 * Math.pow(t, 1.8) * (1 - 0.30 * draft)) *
             (nitroWant ? 1.45 : 1) * (offroad ? 0.55 : 1);
     }
     if (br > 0.02) {

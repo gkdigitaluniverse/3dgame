@@ -158,7 +158,7 @@ const UI = (() => {
       'car-name', 'car-cls', 'car-blurb', 'btn-car', 'car-strip', 'track-list',
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
       'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'spd-shift', 'nitro-fill',
-      'tyre-gauge', 'tyre-fill', 'eng-gauge', 'eng-fill',
+      'tyre-gauge', 'tyre-fill', 'eng-gauge', 'eng-fill', 'tow',
       'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
@@ -311,6 +311,9 @@ const UI = (() => {
     setShiftLights(P.rpm || 0, P.limiter || 0, (P.shiftT || 0) > 0);
     setTyre(P.tyreTemp);
     setEng(P.engTemp);
+    /* slipstream: lit while the nose sits in a rival's wake — the same
+       P.draft the drag in stepPlayer reads */
+    if (el.tow) el.tow.classList.toggle('on', (P.draft || 0) > 0.25);
 
     const nf = el['nitro-fill'];
     const pct = clamp(P.nitro / P.nitroMax, 0, 1);

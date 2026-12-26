@@ -335,6 +335,21 @@ html,body{
 .nitro.charging > i{ animation:nitroPulse .6s infinite alternate; }
 @keyframes nitroPulse{ from{ filter:brightness(1);} to{ filter:brightness(1.6);} }
 
+/* slipstream: a small tag over the nitro bar while the nose is in a rival's
+   wake. Reads the same P.draft the aero drag uses, so the light and the
+   push arrive together. Sits above the NITRO label, clears it on phones. */
+.tow{
+  position:absolute; left:50%; bottom:calc(var(--safe-b) + 112px); transform:translate(-50%,5px);
+  display:flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px;
+  background:rgba(6,9,13,.62); border:1px solid rgba(110,200,255,.45); box-shadow:var(--hud-shadow);
+  font-family:var(--mono); font-size:9px; letter-spacing:.22em; color:#bfe8ff;
+  text-shadow:0 0 10px rgba(120,200,255,.55);
+  opacity:0; transition:opacity .18s, transform .18s; pointer-events:none;
+}
+.tow.on{ opacity:1; transform:translate(-50%,0); }
+.tow i{ display:block; width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent;
+  border-bottom:7px solid #6fd0ff; }
+
 /* touch controls */
 .touch{ position:absolute; inset:0; z-index:11; pointer-events:none; display:none; }
 .touch.on{ display:block; }
