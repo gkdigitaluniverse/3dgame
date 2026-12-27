@@ -47,6 +47,49 @@ const TRACK_DEFS = [
   }
 ];
 
+/* ---------- wet road: puddles from a world-space noise mask ----------
+   Standing water fills the grain of the tarmac and flattens it into a near
+   mirror, so the night sky and the lamp glow come back as a sheen. The road
+   UVs tile every 8 m, too short for puddles, so the mask is computed in the
+   shader from world XZ instead: two octaves of value noise, thresholded so
+   only the low spots hold water. The same mask darkens the asphalt, because
+   wet tarmac is always darker than dry. Works on any flat mesh (circuit
+   ribbon, city road planes) with no extra texture and no extra draw call. */
+function wetPuddles(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'varying vec3 vWetPos;\nvoid main() {')
+      .replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n  vWetPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `
+varying vec3 vWetPos;
+float wetHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float wetNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = wetHash(i), b = wetHash(i + vec2(1.0, 0.0));
+  float c = wetHash(i + vec2(0.0, 1.0)), d = wetHash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float wetPuddleMask(vec2 p) {
+  float n = wetNoise(p * 0.052) * 0.62 + wetNoise(p * 0.17) * 0.38;
+  return smoothstep(0.62, 0.74, n);
+}
+void main() {`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float puddleMask = wetPuddleMask(vWetPos.xz);
+  diffuseColor.rgb *= mix(1.0, 0.58, puddleMask);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = mix(roughnessFactor, 0.07, puddleMask);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  metalnessFactor = mix(metalnessFactor, 0.45, puddleMask);`);
+  };
+  mat.customProgramCacheKey = () => 'wetPuddles';
+  mat.needsUpdate = true;
+  return mat;
+}
+
 /* ---------------- shared textures ---------------- */
 const TexCache = {};
 function tex(name, fn) { return TexCache[name] || (TexCache[name] = fn()); }
@@ -218,12 +261,19 @@ class Track {
       this.sea = sea;
     }
 
-    /* road surface */
+    /* road surface — a wet circuit is darker and glossier overall, with
+       standing-water puddles patched in by world-space noise (wetPuddles) */
     const asph = asphaltTex();
     asph.repeat.set(1, 1);
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: asph, color: th.road,
+      roughness: th.wet ? 0.62 : 0.86, metalness: th.wet ? 0.10 : 0.06
+    });
+    if (th.wet) wetPuddles(roadMat);
+    this.roadMat = roadMat;
     const road = new THREE.Mesh(
       this._ribbon(-this.halfW, this.halfW, 0.02, 1 / 8, 1 / 8),
-      new THREE.MeshStandardMaterial({ map: asph, color: th.road, roughness: 0.86, metalness: 0.06 })
+      roadMat
     );
     road.receiveShadow = true;
     g.add(road);

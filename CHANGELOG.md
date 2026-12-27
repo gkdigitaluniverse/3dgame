@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-27 (update 2) — wet road puddles: Neo Harbour ki sadak ab jagah-jagah pani reflect karti hai
+- Pehle wet theme sirf tyre spray aur thoda neela rang tha — sadak khud sukhi lagti thi (roughness 0.86, poore road par ek hi flat sheen). Ab tarmac ke nichle hisson mein pani jama hai: puddle ka mask shader mein world-space noise se banta hai, jahan pani hai wahan roughness 0.86 se ~0.07 par gir jaati hai aur metalness 0.45 tak — scene ke env map se raat ka aasman aur lamp ki roshni sheen ban ke wapas dikhti hai
+- Do octave value noise (`p * 0.052` bade dhabbe + `p * 0.17` chhote kinare), `smoothstep(0.62, 0.74)` — sadak ka roughly 15–20% hissa puddle, baaki damp
+- Puddle wale hisse ka albedo 0.58x dark hota hai (geela tarmac sukhe se hamesha gehra); wet circuit ka base bhi thoda geela — roughness 0.86 → 0.62, metalness 0.06 → 0.10
+- Mask UV par nahi, world XZ par — road ribbon ke 8 m UV tile mein puddle repeat nahi hote, aur wahi mask city grid ke road planes par bhi chalta hai
+- Dry tracks (Costa Verde, Redrock Canyon) par koi change nahi — roughness 0.86, koi shader patch nahi
+- `source/src/track.js` (naya `wetPuddles(mat)` + `this.roadMat`), `source/src/world.js` (Meridian road materials), build clean; headless test: menu load, Neo Harbour race 332 physics steps, open world roads patched, shader program key `wetPuddles`, 0 console/page errors
+
 ## 2026-12-27 — barrier scrape: deewar se takraane par chingariyan udti hain
 - Pehle wall hit sirf dhool ka puff deta tha — ek steel barrier se 100 km/h par takrane ka asar dikhne mein kuch bhi khaas nahi tha. Ab contact point se chhoti hot metal chips ka ek fan udta hai: wall ke normal ki taraf bahar, car ke apne momentum ka ek hissa saath, aur thoda spread, taaki do chips ek hi line par na jaayein
 - `game.js`: naya `sparkPool` (sprite pool, cap 56) `sprayPool` ke bilkul bagal. Har spark additive sprite hai — `sparkTex` ek 32px radial gradient, beech safed, kinare par orange. Gravity `-14 m/s²` se girta hai, tarmac par ek baar skip karta hai, aur `0.20–0.48 s` mein thanda ho kar laal ho jaata hai (`color.setRGB(1, 0.90−0.55t, 0.75−0.65t)`, opacity `1 − t²`) — impact jaisa flash, aag ka gola nahi

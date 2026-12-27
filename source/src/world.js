@@ -65,8 +65,11 @@ class OpenWorld {
     /* ---- road grid ---- */
     const asphZ = cityRoadTex('u'); asphZ.repeat.set(1, 46);
     const asphX = cityRoadTex('v'); asphX.repeat.set(46, 1);
-    const roadMatZ = new THREE.MeshStandardMaterial({ map: asphZ, color: 0xcfd4da, roughness: 0.88, metalness: 0.05 });
-    const roadMatX = new THREE.MeshStandardMaterial({ map: asphX, color: 0xcfd4da, roughness: 0.88, metalness: 0.05 });
+    /* Meridian is a wet city too: damp tarmac plus the same puddle mask
+       the circuit uses (wetPuddles, track.js) so the streets reflect */
+    const roadMatZ = wetPuddles(new THREE.MeshStandardMaterial({ map: asphZ, color: 0xcfd4da, roughness: 0.62, metalness: 0.10 }));
+    const roadMatX = wetPuddles(new THREE.MeshStandardMaterial({ map: asphX, color: 0xcfd4da, roughness: 0.62, metalness: 0.10 }));
+    this.roadMat = roadMatZ;
     const roadGeoX = new THREE.PlaneGeometry(this.extent + this.cell * 2, this.roadW);
     const roadGeoZ = new THREE.PlaneGeometry(this.roadW, this.extent + this.cell * 2);
     for (let k = 0; k < this.n; k++) {
