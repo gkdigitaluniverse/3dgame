@@ -4764,10 +4764,32 @@ const Game = (() => {
     P.engTemp = Math.min(1, P.engTemp + dt * (0.028 + 0.075 * clamp(input.throttle, 0, 1) * (0.4 + spd / perf.maxSpeed)));
     coldVapour(dt, spd);
 
-    /* longitudinal */
-    let aF = 0;
     const th = clamp(input.throttle, 0, 1);
     const br = clamp(input.brake, 0, 1);
+
+    /* ---- brake heat + fade ----
+       A rotor is a heat sink, not a switch: the pads turn kinetic energy into
+       temperature, so heat builds with pedal x speed^2 and only bleeds away
+       with airflow. That is why one dab at 60 km/h does nothing and three
+       hard stops from top speed leave the wheels glowing. The fronts do most
+       of the work, so they light first and cool last.
+       It is worked out here, before the brake force, because a rotor that is
+       too hot stops biting: the pads out-gas and the fluid boils, so pedal
+       pressure turns into fade instead of deceleration. Reading the heat a
+       step later would make the fade arrive a frame behind the glow. */
+    const brakeAmt = clamp(br + (input.handbrake ? 1 : 0), 0, 1);
+    const braking = brakeAmt > 0.05 && vF > 0.5;
+    const energy = clamp((spd - 4) / (perf.maxSpeed * 0.62), 0, 1);
+    const heatIn = (braking ? brakeAmt : 0) * Math.pow(energy, 1.4) * 1.3;
+    const airflow = 0.05 + 0.13 * clamp(spd / perf.maxSpeed, 0, 1.2);
+    P.brakeHeat = clamp((P.brakeHeat || 0) + dt * (heatIn - airflow * (P.brakeHeat || 0)), 0, 1);
+    /* pedal bite: untouched while the discs are cool, then a squared fall-off
+       to 30% down at full orange — braking from top speed twice in a row
+       costs you the second stop until the air has taken the heat back */
+    const fade = 1 - 0.30 * P.brakeHeat * P.brakeHeat;
+
+    /* longitudinal */
+    let aF = 0;
     if (th > 0.02) {
       const t = clamp(vF / maxS, 0, 1);
       /* in a tow the air is thinner: the slipstream is felt as the aero
@@ -4776,7 +4798,7 @@ const Game = (() => {
             (nitroWant ? 1.45 : 1) * (offroad ? 0.55 : 1);
     }
     if (br > 0.02) {
-      if (vF > 0.6) aF -= 22 * br * tyreMul;
+      if (vF > 0.6) aF -= 22 * br * tyreMul * fade;
       else aF -= 7 * br;
     }
     if (th <= 0.02 && br <= 0.02) aF -= vF * 0.62;
@@ -5017,9 +5039,9 @@ const Game = (() => {
 
     /* brake lights: the lens brightens with pedal pressure (not a binary
        on/off), blooms into a soft halo, and throws a red pool on the road
-       behind the car. The handbrake lights them too, as on a real car. */
-    const brakeAmt = clamp(br + (input.handbrake ? 1 : 0), 0, 1);
-    const braking = brakeAmt > 0.05 && vF > 0.5;
+       behind the car. The handbrake lights them too, as on a real car.
+       brakeAmt / braking come from the brake-heat block up in the physics,
+       so the lamps, the glow and the fade all read one pedal value. */
     P.brakeVis = damp(P.brakeVis || 0, braking ? 1 : 0, 20, dt);
     const bv = P.brakeVis;
     const u = carGroup.userData;
@@ -5047,16 +5069,7 @@ const Game = (() => {
     if (u.revMat) u.revMat.emissiveIntensity = 0.05 + 2.6 * rv;
     if (u.revHalo) u.revHalo.material.opacity = rv * (night ? 0.80 : 0.55);
 
-    /* ---- brake disc heat ----
-       A rotor is a heat sink, not a switch: the pads turn kinetic energy into
-       temperature, so heat builds with pedal x speed^2 and only bleeds away
-       with airflow. That is why one dab at 60 km/h does nothing and three
-       hard stops from top speed leave the wheels glowing. The fronts do most
-       of the work, so they light first and cool last. */
-    const energy = clamp((spd - 4) / (perf.maxSpeed * 0.62), 0, 1);
-    const heatIn = (braking ? brakeAmt : 0) * Math.pow(energy, 1.4) * 1.3;
-    const airflow = 0.05 + 0.13 * clamp(spd / perf.maxSpeed, 0, 1.2);
-    P.brakeHeat = clamp((P.brakeHeat || 0) + dt * (heatIn - airflow * (P.brakeHeat || 0)), 0, 1);
+    /* brake disc glow — the same P.brakeHeat the fade reads, drawn as heat */
     const gF = Math.pow(P.brakeHeat, 1.35), gR = Math.pow(P.brakeHeat * 0.55, 1.35);
     if (u.brakeGlowF) {
       u.brakeGlowF.opacity = gF * 0.85;

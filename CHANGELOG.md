@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-28 — brake fade: garam disc ki bite girti hai
+- Pehle garam brake sirf dikhta tha (rotor orange glow) par rukta waisa hi tha — teen baar top speed se hard braking ke baad bhi pedal wahi 22 m/s² deta tha. Asli car mein itni garam disc out-gas karti hai aur fluid boil karta hai: pedal andar chala jaata hai, gaadi nahi rukti. Ab wahi hota hai
+- `stepPlayer` mein brake heat ka hisaab pehle, brake force se upar shift kiya — pehle wo visuals wale hisse mein (physics ke baad) chalta tha, to fade glow se ek frame peeche aata. `brakeAmt` aur `braking` bhi wahi se aate hain, isliye brake lamp, rotor glow aur fade teeno ek hi pedal value padhte hain
+- Naya `fade = 1 − 0.30 × brakeHeat²`: thandi disc par bite poora, garam hone par squared fall-off, full orange par 30% tak kam. Fade sirf chalte hue brake par lagta hai (`vF > 0.6`) — reverse/standstill wala 7 m/s² wala branch waise hi
+- Heat model, rotor glow, halo aur wheel bloom bilkul pehle jaisa — koi naya shader, mesh ya HUD element nahi. Hint wahi purana glow hai: disc orange hone ka matlab ab bite bhi ja rahi hai
+- Files: `source/src/game.js`. `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; countdown + race 399 steps bina exception ke (70 km/h, on road); 20 m/s se 6 steps full brake — thandi disc par 2.04 m/s speed loss, `brakeHeat = 1` par 1.43 m/s (theek 0.70x, fade ke barabar)
+
 ## 2026-12-27 (update 2) — wet road puddles: Neo Harbour ki sadak ab jagah-jagah pani reflect karti hai
 - Pehle wet theme sirf tyre spray aur thoda neela rang tha — sadak khud sukhi lagti thi (roughness 0.86, poore road par ek hi flat sheen). Ab tarmac ke nichle hisson mein pani jama hai: puddle ka mask shader mein world-space noise se banta hai, jahan pani hai wahan roughness 0.86 se ~0.07 par gir jaati hai aur metalness 0.45 tak — scene ke env map se raat ka aasman aur lamp ki roshni sheen ban ke wapas dikhti hai
 - Do octave value noise (`p * 0.052` bade dhabbe + `p * 0.17` chhote kinare), `smoothstep(0.62, 0.74)` — sadak ka roughly 15–20% hissa puddle, baaki damp
