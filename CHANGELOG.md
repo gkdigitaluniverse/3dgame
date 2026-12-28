@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-28 (update 2) — launch wheelspin: thandi tyres par full throttle se rear wheels spin hote hain
+- Pehle grid se poori throttle par car seedha chipak kar nikal jaati thi — thandi tyre ka asar launch par kuch nahi tha. Ab cold rubber par driven (rear) tyres pehle spin karte hain: wo sadak se tez ghumte hain, dono rear contact patch se smoke uthta hai aur kaale nishan padte hain, aur jab tak tread bite na kare drive force kam milti hai
+- Spin usi cold-tyre number se aata hai jo grip padhta hai (`P.tyreTemp`) — warm tyres, aadha throttle ya rolling start par zero. Sirf `spd < 0.20 × maxSpeed` (~33 km/h) tak, `(1 − spd/spinCap)^1.2` se girta hai; `P.wheelSpin` pehle se P state mein declared tha par kahin use nahi hota tha, ab wahi ise chalata hai
+- Torque par `× (1 − 0.25 × wheelSpin)` — 25% tak drive zameen par nahi jaati
+- Visuals purane pool se hi: wahi smoke sprites aur `laySkidPair`, sirf trigger slip ki jagah wheelSpin hai. `animateWheels` ko naya optional `rearSpin` mila — sirf rear wheels extra ghumte hain, fronts free-roll karte hain. Tyre squeal (`SFX.skid`) mein wheelSpin ka hissa jud gaya
+- Files: `source/src/game.js`, `source/src/cars.js`. `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; race start karke 320 physics steps bina exception (160 frames); launch par `wheelSpin` 0.99 tak, ~25 frames tak 0.2 se upar, 60 frames par 72.1 km/h (pehle 77.3 — ~7% dheema launch); `tyreTemp = 1` karke wahi launch → maxSpin 0.000; city aur canyon par bhi 140-140 steps clean
+
 ## 2026-12-28 — brake fade: garam disc ki bite girti hai
 - Pehle garam brake sirf dikhta tha (rotor orange glow) par rukta waisa hi tha — teen baar top speed se hard braking ke baad bhi pedal wahi 22 m/s² deta tha. Asli car mein itni garam disc out-gas karti hai aur fluid boil karta hai: pedal andar chala jaata hai, gaadi nahi rukti. Ab wahi hota hai
 - `stepPlayer` mein brake heat ka hisaab pehle, brake force se upar shift kiya — pehle wo visuals wale hisse mein (physics ke baad) chalta tha, to fade glow se ek frame peeche aata. `brakeAmt` aur `braking` bhi wahi se aate hain, isliye brake lamp, rotor glow aur fade teeno ek hi pedal value padhte hain

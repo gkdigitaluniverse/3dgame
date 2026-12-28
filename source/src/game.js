@@ -997,6 +997,21 @@ const Game = (() => {
        costs you the second stop until the air has taken the heat back */
     const fade = 1 - 0.30 * P.brakeHeat * P.brakeHeat;
 
+    /* ---- launch wheelspin ----
+       A full-throttle start on cold rubber spins the driven tyres before
+       they bite: below the working window the tread cannot put the torque
+       down, so the rears turn faster than the road, smoke, and the car
+       leaves a short black pair instead of driving away cleanly. The spin
+       is read off the same cold-tyre number the grip already uses
+       (P.tyreTemp), so a warmed-up car, a part-throttle getaway or a
+       rolling start never spins at all. Worked out before the drive force,
+       because a spinning tyre also pushes the car less. */
+    const spinCap = perf.maxSpeed * 0.20;
+    const spinT = (th > 0.55 && vF >= -0.5 && !offroad && spd < spinCap)
+      ? clamp(th * Math.pow(1 - spd / spinCap, 1.2) * (1 - P.tyreTemp) * 2.0, 0, 1) : 0;
+    P.wheelSpin = damp(P.wheelSpin || 0, spinT, spinT > (P.wheelSpin || 0) ? 18 : 7, dt);
+    const wheelSpin = P.wheelSpin;
+
     /* longitudinal */
     let aF = 0;
     if (th > 0.02) {
@@ -1004,7 +1019,7 @@ const Game = (() => {
       /* in a tow the air is thinner: the slipstream is felt as the aero
          drag fall-off softening, not as free engine power */
       aF += perf.accel * hand.speed * th * (1 - 0.70 * Math.pow(t, 1.8) * (1 - 0.30 * draft)) *
-            (nitroWant ? 1.45 : 1) * (offroad ? 0.55 : 1);
+            (nitroWant ? 1.45 : 1) * (offroad ? 0.55 : 1) * (1 - 0.25 * wheelSpin);
     }
     if (br > 0.02) {
       if (vF > 0.6) aF -= 22 * br * tyreMul * fade;
@@ -1244,7 +1259,7 @@ const Game = (() => {
        above walking pace; a parked car with the handbrake on is simply
        standing still */
     P.rearLock = damp(P.rearLock, (input.handbrake && spd > 1.5) ? 1 : 0, 26, dt);
-    animateWheels(carGroup, spin, -visSteer, P.pitch, P.roll, wheelOmega, P.rearLock);
+    animateWheels(carGroup, spin, -visSteer, P.pitch, P.roll, wheelOmega, P.rearLock, wheelSpin * 28 * dt);
 
     /* brake lights: the lens brightens with pedal pressure (not a binary
        on/off), blooms into a soft halo, and throws a red pool on the road
@@ -1341,6 +1356,19 @@ const Game = (() => {
     } else {
       resetSkidTrail();
     }
+    /* launch wheelspin: the rears are turning faster than the road, so they
+       smoke and leave a short black pair while the car is still crawling
+       off the line — the same two contact patches and the same smoke pool
+       the slide uses, just driven by P.wheelSpin instead of slip */
+    if (wheelSpin > 0.18) {
+      if (Math.random() < 0.30 + 0.50 * wheelSpin) {
+        spawnSmoke(rp[0], rp[1], 0xf1f1f1, 0.85 + 0.65 * wheelSpin, 0.55, 0.7,
+          P.vel.x * 0.30, P.vel.z * 0.30);
+        spawnSmoke(rp2[0], rp2[1], 0xe7e9ed, 0.75 + 0.55 * wheelSpin, 0.50, 0.6,
+          P.vel.x * 0.30, P.vel.z * 0.30);
+      }
+      laySkidPair(rp[0], rp[1], rp2[0], rp2[1]);
+    }
     /* how much loose ground is under the tyres right now — drives the
        surface audio bed and the extra camera bumpiness. Rises fast, falls
        slower, so a wheel dipping off the seal is heard before the grip goes */
@@ -1432,7 +1460,8 @@ const Game = (() => {
     SFX.wind(ratio);
     /* rubber squeals on the seal; on grass or dirt the same slip is a
        scrub, so fade the squeal out as the surface bed comes up */
-    SFX.skid(P.slip > 0.4 ? (P.slip - 0.4) * 1.6 * (1 - P.gravel * 0.85) : 0);
+    const squeal = Math.max(P.slip > 0.4 ? (P.slip - 0.4) * 1.6 : 0, P.wheelSpin * 0.55);
+    SFX.skid(squeal * (1 - P.gravel * 0.85));
     SFX.kerb(P.kerb);
     SFX.gravel(P.gravel, ratio, env && env.theme ? env.theme.groundTex : 'dirt');
     SFX.nitro(P.nitroOn, 1);

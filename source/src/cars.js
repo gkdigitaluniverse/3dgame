@@ -713,13 +713,16 @@ function buildCar(spec, opts = {}) {
   return grp;
 }
 
-function animateWheels(car, spinDelta, steerAngle, bodyPitch, bodyRoll, wheelOmega, rearLock) {
+function animateWheels(car, spinDelta, steerAngle, bodyPitch, bodyRoll, wheelOmega, rearLock, rearSpin) {
   const u = car.userData;
   if (!u || !u.wheels) return;
   /* rearLock 0…1: the handbrake cable has grabbed the rear wheels. They
      stop turning and slide, so their smear disc fades with the rolling
      speed that is left (omega × (1 − lock)) instead of the road speed */
   const lock = clamp(rearLock || 0, 0, 1);
+  /* rearSpin: extra rotation for the driven wheels only — launch wheelspin,
+     where the rears turn faster than the road while the fronts free-roll */
+  const extra = rearSpin || 0;
   const omega = wheelOmega || 0;
   /* spin blur: nothing below ~55 km/h (the spokes are still readable and a
      disc there would just dull them), full smear from ~165 km/h up */
@@ -745,7 +748,7 @@ function animateWheels(car, spinDelta, steerAngle, bodyPitch, bodyRoll, wheelOme
   const cr = Math.cos(roll), sr = Math.sin(roll);
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   for (const w of u.wheels) {
-    w.spin.rotation.x += spinDelta * (w.front ? 1 : (1 - lock));
+    w.spin.rotation.x += spinDelta * (w.front ? 1 : (1 - lock)) + (w.front ? 0 : extra);
     if (w.front) w.steer.rotation.y = steerAngle;
     if (w.baseX === undefined) continue;
     /* The body rolls into a corner and dives under braking; the tyres
