@@ -71,7 +71,7 @@ const Game = (() => {
     prevVF: 0, pitch: 0, roll: 0, load: 0, brakeHeat: 0, revVis: 0,
     lapTimes: [], lapStart: 0, raceStart: 0, raceTime: 0,
     coinsRun: 0, topSpeed: 0, drifts: 0, crashCd: 0, gates: 0, travel: 0, lapCd: 0,
-    gear: 0, shiftT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
+    gear: 0, shiftT: 0, blipT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
     rpm: 0, limiter: 0, limT: 0,
     tyreTemp: TYRE_COLD, tyreMul: 1, engTemp: 0,
     kerb: 0, kerbPhase: 0, rearLock: 0, draft: 0,
@@ -387,7 +387,7 @@ const Game = (() => {
     camera.lookAt(P.pos.x + f.x * 8, 1.2, P.pos.z + f.z * 8);
 
     input.steer = 0; input.throttle = 0; input.brake = 0; input.nitro = false;
-    P.gear = 0; P.shiftT = 0; P.shiftCount = 0; P.popCd = 0; P.pops = 0; P.wasThrottle = false;
+    P.gear = 0; P.shiftT = 0; P.blipT = 0; P.shiftCount = 0; P.popCd = 0; P.pops = 0; P.wasThrottle = false;
     P.rpm = 0; P.limiter = 0; P.limT = 0;
     P.load = 0;
     state = 'countdown';
@@ -1433,17 +1433,33 @@ const Game = (() => {
     }
 
     P.popCd = Math.max(0, P.popCd - dt);
+    P.blipT = Math.max(0, (P.blipT || 0) - dt);
     if (P.gear && gear !== P.gear && spd > 3) {
       const up = gear > P.gear;
       P.shiftT = 0.13;
       P.shiftCount++;
       SFX.shift(up ? 1 : -1);
       if (up && ratio > 0.30) { P.pops++; exhaustPuff(fwdX, fwdZ, rgtX, rgtZ, 1); }
+      /* downshift: the next gear is the lower one, so the engine has to come
+         UP to meet it. The box blips the throttle for a moment (rev-match),
+         the needle jumps above the new gear's revs and settles, and the
+         unburnt charge lights in the tailpipe — one short orange pop. Before
+         this every downshift cut the note by half like an upshift, so braking
+         into a corner made the engine fall in pitch and then jump back up */
+      if (!up && ratio > 0.30) {
+        P.blipT = 0.16;
+        P.pops++;
+        exhaustPuff(fwdX, fwdZ, rgtX, rgtZ, 0.85);
+      }
     }
     P.gear = gear;
     if (P.shiftT > 0) {              /* brief torque cut through the shift */
       P.shiftT -= dt;
-      rpm *= 0.52;
+      if (P.blipT <= 0) rpm *= 0.52; /* upshift drops the note; a blip does not */
+    }
+    if (P.blipT > 0) {
+      const b = P.blipT / 0.16;
+      rpm = Math.min(1, rpm + 0.14 * b * b);
     }
 
     /* lift-off afterfire: throttle shuts at speed, the exhaust cracks once */

@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-29 — downshift rev-match: gear girne par note ab upar uthta hai, aur tailpipe se ek pop
+- Pehle har shift ek hi tarah handle hota tha: `shiftT` ke 0.13 s mein `rpm × 0.52`, chahe gear upar gaya ho ya neeche. Upshift par wahi sahi hai (torque cut), par downshift par galat — brake dabate hi engine ka note neeche girta tha aur agle frame phir upar kood jaata tha, jaise gearbox ulta chal raha ho. Asli car mein ulta hota hai: neeche wale gear mein engine ko zyada revs chahiye, isliye box throttle blip karke rev-match karta hai
+- Ab sirf upshift note ko kaatta hai (`if (P.blipT <= 0) rpm *= 0.52`). Downshift par naya `P.blipT` (0.16 s) chalta hai: rpm `0.14 × b²` se upar uthta hai aur settle hota hai, `SFX.shift(-1)` ka pehle wala blip hi rehta hai, aur `ratio > 0.30` par ek chhota orange afterfire `exhaustPuff(..., 0.85)` tailpipe se nikalta hai (wahi purana smoke pool, koi naya sprite nahi)
+- `P.blipT` P state mein declare aur `startRace` mein reset hota hai, isliye restart par purani blip leak nahi karti
+- Files: `source/src/game.js`. `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; race start karke 1000 physics steps bina exception — 5 downshift, 5 upshift, 2 blip (baaki low speed par ratio < 0.30), blip ke waqt rpm +0.35 tak upar, 3 exhaust pops, koi exception nahi
+
 ## 2026-12-28 (update 2) — launch wheelspin: thandi tyres par full throttle se rear wheels spin hote hain
 - Pehle grid se poori throttle par car seedha chipak kar nikal jaati thi — thandi tyre ka asar launch par kuch nahi tha. Ab cold rubber par driven (rear) tyres pehle spin karte hain: wo sadak se tez ghumte hain, dono rear contact patch se smoke uthta hai aur kaale nishan padte hain, aur jab tak tread bite na kare drive force kam milti hai
 - Spin usi cold-tyre number se aata hai jo grip padhta hai (`P.tyreTemp`) — warm tyres, aadha throttle ya rolling start par zero. Sirf `spd < 0.20 × maxSpeed` (~33 km/h) tak, `(1 − spd/spinCap)^1.2` se girta hai; `P.wheelSpin` pehle se P state mein declared tha par kahin use nahi hota tha, ab wahi ise chalata hai
