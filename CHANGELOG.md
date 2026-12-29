@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-29 (update 2) — engine braking: neeche wale gear mein lift-off ab gaadi kheenchta hai, top gear mein bahne deta hai
+- Pehle dono pedal chhodne par har gear mein ek hi drag tha (`aF -= vF * 0.62`) — 2nd gear mein high revs par aur 6th mein dheere revs par gaadi bilkul ek hi tarah dheemi hoti thi. Asli car mein engine wheels se juda rehta hai aur uska brake asar rpm par depend karta hai
+- Ab `P.engBrake = 0.5 + 0.85 × clamp(P.rpm, 0, 1)` — wahi `P.rpm` jo gearbox ka note aur shift lights chalata hai. Redline ke paas (upshift se thoda pehle) 1.35x tak kheenchta hai, top gear mein dheere revs par 0.65x tak. Isliye corner se pehle downshift karke lift-off karo to gaadi tezi se rukti hai; highway par top gear mein lift-off karo to gaadi kaafi door tak bahati hai
+- Factor ka average 1.0 hai (chhe gears ka mean rpm), isliye lap ka overall coast-down pehle jaisa hi rehta hai — 47 km/h se 100 frame coast par 16.8 → 17.3 km/h. Koi naya mesh, shader ya sound nahi; `P.engBrake` sirf readout ke liye P state mein hai aur `startRace` par reset hota hai
+- Files: `source/src/game.js`. `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; coast 100 steps + paanch speeds par teleport se 500 physics steps bina exception; measured/(v × 0.62) ab 0.68, 0.71, 0.94, 1.25, 0.78 (baseline par har speed par flat 0.99); city, canyon aur open world par bhi 260 steps clean
+
 ## 2026-12-29 — downshift rev-match: gear girne par note ab upar uthta hai, aur tailpipe se ek pop
 - Pehle har shift ek hi tarah handle hota tha: `shiftT` ke 0.13 s mein `rpm × 0.52`, chahe gear upar gaya ho ya neeche. Upshift par wahi sahi hai (torque cut), par downshift par galat — brake dabate hi engine ka note neeche girta tha aur agle frame phir upar kood jaata tha, jaise gearbox ulta chal raha ho. Asli car mein ulta hota hai: neeche wale gear mein engine ko zyada revs chahiye, isliye box throttle blip karke rev-match karta hai
 - Ab sirf upshift note ko kaatta hai (`if (P.blipT <= 0) rpm *= 0.52`). Downshift par naya `P.blipT` (0.16 s) chalta hai: rpm `0.14 × b²` se upar uthta hai aur settle hota hai, `SFX.shift(-1)` ka pehle wala blip hi rehta hai, aur `ratio > 0.30` par ek chhota orange afterfire `exhaustPuff(..., 0.85)` tailpipe se nikalta hai (wahi purana smoke pool, koi naya sprite nahi)

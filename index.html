@@ -3868,7 +3868,7 @@ const Game = (() => {
     gear: 0, shiftT: 0, blipT: 0, shiftCount: 0, popCd: 0, pops: 0, wasThrottle: false,
     rpm: 0, limiter: 0, limT: 0,
     tyreTemp: TYRE_COLD, tyreMul: 1, engTemp: 0,
-    kerb: 0, kerbPhase: 0, rearLock: 0, draft: 0,
+    kerb: 0, kerbPhase: 0, rearLock: 0, draft: 0, engBrake: 0,
     splitT: null, splitI: -1, splitOn: false, splitFromLine: false,
     delta: 0, deltaOn: false
   };
@@ -4184,6 +4184,7 @@ const Game = (() => {
     P.gear = 0; P.shiftT = 0; P.blipT = 0; P.shiftCount = 0; P.popCd = 0; P.pops = 0; P.wasThrottle = false;
     P.rpm = 0; P.limiter = 0; P.limT = 0;
     P.load = 0;
+    P.engBrake = 0;
     state = 'countdown';
     P.countdown = 3.9;
     P.cdFlags = {};
@@ -4819,7 +4820,20 @@ const Game = (() => {
       if (vF > 0.6) aF -= 22 * br * tyreMul * fade;
       else aF -= 7 * br;
     }
-    if (th <= 0.02 && br <= 0.02) aF -= vF * 0.62;
+    /* ---- engine braking: the gearbox is the brake ----
+       Off both pedals the engine is still coupled to the wheels, and how
+       hard it drags depends on where the box is: a low gear at high revs
+       (P.rpm near the redline) slows the car like a light brake, while top
+       gear at the same speed barely does anything. The factor is centred on
+       1.0 at the mean rpm over the six gears, so the average coast-down is
+       the same as before — what changes is that lifting off just before an
+       upshift now bites, and lifting off in top gear carries you further. */
+    if (th <= 0.02 && br <= 0.02) {
+      P.engBrake = 0.5 + 0.85 * clamp(P.rpm || 0.18, 0, 1);
+      aF -= vF * 0.62 * P.engBrake;
+    } else {
+      P.engBrake = 0;
+    }
     if (input.handbrake) aF -= vF * 1.2;
 
     /* ---- longitudinal load transfer ----
