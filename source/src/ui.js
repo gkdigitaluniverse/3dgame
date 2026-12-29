@@ -158,7 +158,7 @@ const UI = (() => {
       'car-name', 'car-cls', 'car-blurb', 'btn-car', 'car-strip', 'track-list',
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
       'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'spd-shift', 'nitro-fill',
-      'tyre-gauge', 'tyre-fill', 'eng-gauge', 'eng-fill', 'tow',
+      'tyre-gauge', 'tyre-fill', 'eng-gauge', 'eng-fill', 'tow', 'g-ball', 'g-dot', 'g-num',
       'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
@@ -275,6 +275,26 @@ const UI = (() => {
     }
   }
 
+  /* g-meter: the dot leans with the car. P.latG is already signed to the
+     driver's right and P.lonG is positive under throttle, so the dot goes
+     sideways for cornering, down for drive and up for braking — the same
+     sign convention as a bubble in a bowl. 9 px per g, clamped at 2 g
+     (18 px, the edge of the ball); the readout is the vector length in g. */
+  let gTxt = '', gTone = '';
+  function setG(latG, lonG) {
+    const dot = el['g-dot'];
+    if (!dot) return;
+    const x = clamp(latG || 0, -2, 2);
+    const y = clamp(lonG || 0, -2, 2);
+    const m = Math.hypot(x, y);
+    const k = m > 2 ? 2 / m : 1;
+    dot.style.transform = `translate(-50%,-50%) translate(${(x * k * 9).toFixed(1)}px,${(y * k * 9).toFixed(1)}px)`;
+    const txt = m.toFixed(1);
+    if (txt !== gTxt) { gTxt = txt; if (el['g-num']) el['g-num'].textContent = txt; }
+    const tone = m > 1.0 ? 'hi' : (m > 0.7 ? 'mid' : 'lo');
+    if (tone !== gTone && el['g-ball']) { gTone = tone; el['g-ball'].dataset.tone = tone; }
+  }
+
   let spdRed = false;
   function setSpeed(kmh, gear, limiter = 0) {
     const t = clamp(kmh / SPD_MAX, 0, 1);
@@ -311,6 +331,9 @@ const UI = (() => {
     setShiftLights(P.rpm || 0, P.limiter || 0, (P.shiftT || 0) > 0);
     setTyre(P.tyreTemp);
     setEng(P.engTemp);
+    /* g-meter: the two numbers stepPlayer just wrote — lateral from the yaw
+       rate, longitudinal from the drive/brake force */
+    setG(P.latG, P.lonG);
     /* slipstream: lit while the nose sits in a rival's wake — the same
        P.draft the drag in stepPlayer reads */
     if (el.tow) el.tow.classList.toggle('on', (P.draft || 0) > 0.25);

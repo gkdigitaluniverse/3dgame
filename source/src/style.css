@@ -307,6 +307,36 @@ html,body{
    engine is still cold (fast idle + exhaust vapour), amber as it warms,
    green once it is up to temperature. Reads the same P.engTemp value. */
 .tyre--eng{ right:calc(100% + 24px); }
+/* g-meter: a small ball one slot further left. The dot leans with the car —
+   sideways for cornering g, up under braking and down under throttle — and
+   reads the same P.latG / P.lonG the physics step just computed, so the
+   ball shows the force the tyres are making, not the steering input.
+   White while cruising, amber past 0.7 g, orange past 1.0 g. */
+.gmeter{
+  position:absolute; right:calc(100% + 40px); bottom:26%; width:46px; height:46px;
+  border-radius:50%; background:rgba(6,9,13,.62); border:1px solid var(--line-2);
+  box-shadow:var(--hud-shadow); pointer-events:none;
+}
+.gmeter::before, .gmeter::after{ content:''; position:absolute; background:rgba(255,255,255,.10); }
+.gmeter::before{ left:50%; top:5px; bottom:5px; width:1px; transform:translateX(-50%); }
+.gmeter::after{ top:50%; left:5px; right:5px; height:1px; transform:translateY(-50%); }
+.gmeter__dot{
+  position:absolute; left:50%; top:50%; width:7px; height:7px; border-radius:50%;
+  background:#eaf6ff; box-shadow:0 0 6px rgba(160,220,255,.75);
+  transform:translate(-50%,-50%); will-change:transform;
+}
+.gmeter[data-tone="mid"] .gmeter__dot{ background:#ffc247; box-shadow:0 0 7px rgba(255,194,71,.85); }
+.gmeter[data-tone="hi"] .gmeter__dot{ background:#ff5a1f; box-shadow:0 0 9px rgba(255,90,31,.95); }
+.gmeter__lbl{
+  position:absolute; left:50%; transform:translateX(-50%); bottom:calc(100% + 4px);
+  font-family:var(--mono); font-size:7px; letter-spacing:.16em; color:var(--dim);
+  white-space:nowrap;
+}
+.gmeter__num{
+  position:absolute; left:50%; transform:translateX(-50%); top:calc(100% + 3px);
+  font-family:var(--mono); font-size:8px; font-weight:700; letter-spacing:.04em;
+  color:var(--dim); white-space:nowrap; font-variant-numeric:tabular-nums;
+}
 /* rev limiter: the dash goes red while the engine bounces off the redline */
 #spd-arc, .speedo__num, .speedo__gear{ transition:stroke .07s linear, color .07s linear, filter .07s linear, text-shadow .07s linear; }
 #spd-arc.redline{ stroke:#ff2d0f; filter:drop-shadow(0 0 9px rgba(255,60,25,.95)); }
@@ -316,6 +346,9 @@ html,body{
   .tyre{ height:52px; right:calc(100% + 7px); bottom:30%; }
   .tyre--eng{ right:calc(100% + 18px); }
   .tyre__lbl{ font-size:6px; }
+  .gmeter{ width:36px; height:36px; right:calc(100% + 30px); bottom:30%; }
+  .gmeter__lbl{ font-size:6px; }
+  .gmeter__num{ font-size:7px; }
   .speedo__num{ font-size:30px; }
   .shift{ gap:2px; }
   .shift i{ width:3px; height:5px; } }

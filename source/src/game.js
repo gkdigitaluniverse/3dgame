@@ -75,6 +75,7 @@ const Game = (() => {
     rpm: 0, limiter: 0, limT: 0,
     tyreTemp: TYRE_COLD, tyreMul: 1, engTemp: 0,
     kerb: 0, kerbPhase: 0, rearLock: 0, draft: 0, engBrake: 0,
+    latG: 0, lonG: 0,
     splitT: null, splitI: -1, splitOn: false, splitFromLine: false,
     delta: 0, deltaOn: false
   };
@@ -356,6 +357,7 @@ const Game = (() => {
     P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
     P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0; P.rearLock = 0; P.revVis = 0;
     P.tyreTemp = TYRE_COLD; P.tyreMul = 1; P.engTemp = 0; P.draft = 0; vapT = 0;
+    P.latG = 0; P.lonG = 0;
     rivalSndCd = 0; SFX.rivalOff();
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.splitT = new Float32Array(SPLIT_N); P.splitT.fill(-1); P.splitT[0] = 0;
@@ -1070,6 +1072,17 @@ const Game = (() => {
     /* the camera reads this to lead into a corner (see updateCamera) */
     P.yawRate = yawRate;
     P.yaw -= yawRate * dt;
+
+    /* ---- g-meter ----
+       The two forces a driver feels, straight off this step: lateral g is
+       the centripetal pull of the yaw rate at the current speed (v × yawRate,
+       signed to the driver's right — steer right is positive yawRate here),
+       longitudinal g is the drive/brake force aF over gravity. Both are
+       damped because one step's value is spiky — the HUD ball reads these, not the steering
+       input, so a wheelspin launch or a cold-tyre brake shows up as the
+       force actually reaching the road. */
+    P.latG = damp(P.latG || 0, (vF * yawRate) / 9.81, 12, dt);
+    P.lonG = damp(P.lonG || 0, aF / 9.81, 12, dt);
 
     /* lateral grip */
     const gripK = perf.grip * hand.grip * rearMul * kerbMul * tyreMul * (input.handbrake ? 0.32 : 1) * (offroad ? 0.55 : 1);

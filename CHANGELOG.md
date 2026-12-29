@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-30 — G-meter: dial ke bagal ek chhoti ball jo car ke saath jhukti hai
+- Pehle cornering aur braking ka asar sirf car ke roll/pitch aur tyre squeal se mehsoos hota tha — kitna g chal raha hai, wo kahin dikhta nahi tha. Ab speedo ke bagal ek chhoti G-ball hai: dot side mein jhukta hai cornering g se, brake par upar chadh jaata hai, throttle par neeche baith jaata hai
+- Dono number seedhe `stepPlayer` se aate hain, steering input se nahi: `P.latG = vF × yawRate / 9.81` (jis yawRate se gaadi sach mein mudti hai, right turn positive) aur `P.lonG = aF / 9.81` (wahi aF jo drive/brake force lagata hai). Isliye wheelspin wale launch par ball pehle thoda kam dikhati hai, aur gear badalne par jhatka bhi — kyunki force badalta hai, input nahi
+- Dono 12/s par damp hote hain (ek step ki value spiky hai), `startRace` par zero reset. Ball: 9 px per g, 2 g par kinare pe clamp; 0.7 g se amber, 1.0 g se orange dot. Neeche chhota numeric readout (`#g-num`) total g ka
+- Koi naya shader, mesh ya sound nahi — sirf ek HUD element, wahi mono font aur `--hud-shadow` jo TYRE/ENG bars use karte hain. Phone par ball 36 px ho jaati hai aur TYRE/ENG bars ke bagal hi rehti hai (390×844, 360×640, 844×390 par overlap zero)
+- Files: `source/src/game.js` (P.latG/P.lonG + reset), `source/src/ui.js` (`setG` + hudTick call), `source/src/index.html` (`#g-ball`), `source/src/style.css` (`.gmeter`). `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror; countdown 220 steps + race 800 physics steps bina exception ke. Right turn par latG +1.59 (dot +14 px), left turn par −1.60 (dot −14 px), 30 m/s se hard brake par lonG −2.04 (dot upar), launch par lonG +0.73; tone `hi` par switch. Canyon par 235 countdown steps + 40 updates clean
+
 ## 2026-12-29 (update 2) — engine braking: neeche wale gear mein lift-off ab gaadi kheenchta hai, top gear mein bahne deta hai
 - Pehle dono pedal chhodne par har gear mein ek hi drag tha (`aF -= vF * 0.62`) — 2nd gear mein high revs par aur 6th mein dheere revs par gaadi bilkul ek hi tarah dheemi hoti thi. Asli car mein engine wheels se juda rehta hai aur uska brake asar rpm par depend karta hai
 - Ab `P.engBrake = 0.5 + 0.85 × clamp(P.rpm, 0, 1)` — wahi `P.rpm` jo gearbox ka note aur shift lights chalata hai. Redline ke paas (upshift se thoda pehle) 1.35x tak kheenchta hai, top gear mein dheere revs par 0.65x tak. Isliye corner se pehle downshift karke lift-off karo to gaadi tezi se rukti hai; highway par top gear mein lift-off karo to gaadi kaafi door tak bahati hai

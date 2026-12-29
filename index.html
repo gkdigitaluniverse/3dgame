@@ -325,6 +325,36 @@ html,body{
    engine is still cold (fast idle + exhaust vapour), amber as it warms,
    green once it is up to temperature. Reads the same P.engTemp value. */
 .tyre--eng{ right:calc(100% + 24px); }
+/* g-meter: a small ball one slot further left. The dot leans with the car —
+   sideways for cornering g, up under braking and down under throttle — and
+   reads the same P.latG / P.lonG the physics step just computed, so the
+   ball shows the force the tyres are making, not the steering input.
+   White while cruising, amber past 0.7 g, orange past 1.0 g. */
+.gmeter{
+  position:absolute; right:calc(100% + 40px); bottom:26%; width:46px; height:46px;
+  border-radius:50%; background:rgba(6,9,13,.62); border:1px solid var(--line-2);
+  box-shadow:var(--hud-shadow); pointer-events:none;
+}
+.gmeter::before, .gmeter::after{ content:''; position:absolute; background:rgba(255,255,255,.10); }
+.gmeter::before{ left:50%; top:5px; bottom:5px; width:1px; transform:translateX(-50%); }
+.gmeter::after{ top:50%; left:5px; right:5px; height:1px; transform:translateY(-50%); }
+.gmeter__dot{
+  position:absolute; left:50%; top:50%; width:7px; height:7px; border-radius:50%;
+  background:#eaf6ff; box-shadow:0 0 6px rgba(160,220,255,.75);
+  transform:translate(-50%,-50%); will-change:transform;
+}
+.gmeter[data-tone="mid"] .gmeter__dot{ background:#ffc247; box-shadow:0 0 7px rgba(255,194,71,.85); }
+.gmeter[data-tone="hi"] .gmeter__dot{ background:#ff5a1f; box-shadow:0 0 9px rgba(255,90,31,.95); }
+.gmeter__lbl{
+  position:absolute; left:50%; transform:translateX(-50%); bottom:calc(100% + 4px);
+  font-family:var(--mono); font-size:7px; letter-spacing:.16em; color:var(--dim);
+  white-space:nowrap;
+}
+.gmeter__num{
+  position:absolute; left:50%; transform:translateX(-50%); top:calc(100% + 3px);
+  font-family:var(--mono); font-size:8px; font-weight:700; letter-spacing:.04em;
+  color:var(--dim); white-space:nowrap; font-variant-numeric:tabular-nums;
+}
 /* rev limiter: the dash goes red while the engine bounces off the redline */
 #spd-arc, .speedo__num, .speedo__gear{ transition:stroke .07s linear, color .07s linear, filter .07s linear, text-shadow .07s linear; }
 #spd-arc.redline{ stroke:#ff2d0f; filter:drop-shadow(0 0 9px rgba(255,60,25,.95)); }
@@ -334,6 +364,9 @@ html,body{
   .tyre{ height:52px; right:calc(100% + 7px); bottom:30%; }
   .tyre--eng{ right:calc(100% + 18px); }
   .tyre__lbl{ font-size:6px; }
+  .gmeter{ width:36px; height:36px; right:calc(100% + 30px); bottom:30%; }
+  .gmeter__lbl{ font-size:6px; }
+  .gmeter__num{ font-size:7px; }
   .speedo__num{ font-size:30px; }
   .shift{ gap:2px; }
   .shift i{ width:3px; height:5px; } }
@@ -632,6 +665,10 @@ input[type=range]::-moz-range-thumb{ width:20px; height:20px; border-radius:50%;
       </div>
       <div class="tyre tyre--eng" id="eng-gauge" data-tone="cold" aria-hidden="true">
         <span class="tyre__lbl">ENG</span><i id="eng-fill"></i>
+      </div>
+      <div class="gmeter" id="g-ball" data-tone="lo" aria-hidden="true">
+        <span class="gmeter__lbl">G</span><i class="gmeter__dot" id="g-dot"></i>
+        <b class="gmeter__num" id="g-num">0.0</b>
       </div>
     </div>
 
@@ -3869,6 +3906,7 @@ const Game = (() => {
     rpm: 0, limiter: 0, limT: 0,
     tyreTemp: TYRE_COLD, tyreMul: 1, engTemp: 0,
     kerb: 0, kerbPhase: 0, rearLock: 0, draft: 0, engBrake: 0,
+    latG: 0, lonG: 0,
     splitT: null, splitI: -1, splitOn: false, splitFromLine: false,
     delta: 0, deltaOn: false
   };
@@ -4150,6 +4188,7 @@ const Game = (() => {
     P.offroad = false; P.gravel = 0; P.slip = 0; P.shake = 0; P.boostVis = 0;
     P.prevVF = 0; P.pitch = 0; P.roll = 0; P.brakeVis = 0; P.brakeHeat = 0; P.kerb = 0; P.kerbPhase = 0; P.rearLock = 0; P.revVis = 0;
     P.tyreTemp = TYRE_COLD; P.tyreMul = 1; P.engTemp = 0; P.draft = 0; vapT = 0;
+    P.latG = 0; P.lonG = 0;
     rivalSndCd = 0; SFX.rivalOff();
     P.lapTimes = []; P.lapStart = 0; P.raceTime = 0;
     P.splitT = new Float32Array(SPLIT_N); P.splitT.fill(-1); P.splitT[0] = 0;
@@ -4864,6 +4903,17 @@ const Game = (() => {
     /* the camera reads this to lead into a corner (see updateCamera) */
     P.yawRate = yawRate;
     P.yaw -= yawRate * dt;
+
+    /* ---- g-meter ----
+       The two forces a driver feels, straight off this step: lateral g is
+       the centripetal pull of the yaw rate at the current speed (v × yawRate,
+       signed to the driver's right — steer right is positive yawRate here),
+       longitudinal g is the drive/brake force aF over gravity. Both are
+       damped because one step's value is spiky — the HUD ball reads these, not the steering
+       input, so a wheelspin launch or a cold-tyre brake shows up as the
+       force actually reaching the road. */
+    P.latG = damp(P.latG || 0, (vF * yawRate) / 9.81, 12, dt);
+    P.lonG = damp(P.lonG || 0, aF / 9.81, 12, dt);
 
     /* lateral grip */
     const gripK = perf.grip * hand.grip * rearMul * kerbMul * tyreMul * (input.handbrake ? 0.32 : 1) * (offroad ? 0.55 : 1);
@@ -6044,7 +6094,7 @@ const UI = (() => {
       'car-name', 'car-cls', 'car-blurb', 'btn-car', 'car-strip', 'track-list',
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
       'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'spd-shift', 'nitro-fill',
-      'tyre-gauge', 'tyre-fill', 'eng-gauge', 'eng-fill', 'tow',
+      'tyre-gauge', 'tyre-fill', 'eng-gauge', 'eng-fill', 'tow', 'g-ball', 'g-dot', 'g-num',
       'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
@@ -6161,6 +6211,26 @@ const UI = (() => {
     }
   }
 
+  /* g-meter: the dot leans with the car. P.latG is already signed to the
+     driver's right and P.lonG is positive under throttle, so the dot goes
+     sideways for cornering, down for drive and up for braking — the same
+     sign convention as a bubble in a bowl. 9 px per g, clamped at 2 g
+     (18 px, the edge of the ball); the readout is the vector length in g. */
+  let gTxt = '', gTone = '';
+  function setG(latG, lonG) {
+    const dot = el['g-dot'];
+    if (!dot) return;
+    const x = clamp(latG || 0, -2, 2);
+    const y = clamp(lonG || 0, -2, 2);
+    const m = Math.hypot(x, y);
+    const k = m > 2 ? 2 / m : 1;
+    dot.style.transform = `translate(-50%,-50%) translate(${(x * k * 9).toFixed(1)}px,${(y * k * 9).toFixed(1)}px)`;
+    const txt = m.toFixed(1);
+    if (txt !== gTxt) { gTxt = txt; if (el['g-num']) el['g-num'].textContent = txt; }
+    const tone = m > 1.0 ? 'hi' : (m > 0.7 ? 'mid' : 'lo');
+    if (tone !== gTone && el['g-ball']) { gTone = tone; el['g-ball'].dataset.tone = tone; }
+  }
+
   let spdRed = false;
   function setSpeed(kmh, gear, limiter = 0) {
     const t = clamp(kmh / SPD_MAX, 0, 1);
@@ -6197,6 +6267,9 @@ const UI = (() => {
     setShiftLights(P.rpm || 0, P.limiter || 0, (P.shiftT || 0) > 0);
     setTyre(P.tyreTemp);
     setEng(P.engTemp);
+    /* g-meter: the two numbers stepPlayer just wrote — lateral from the yaw
+       rate, longitudinal from the drive/brake force */
+    setG(P.latG, P.lonG);
     /* slipstream: lit while the nose sits in a rival's wake — the same
        P.draft the drag in stepPlayer reads */
     if (el.tow) el.tow.classList.toggle('on', (P.draft || 0) > 0.25);
