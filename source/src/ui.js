@@ -159,7 +159,7 @@ const UI = (() => {
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
       'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'spd-shift', 'nitro-fill',
       'tyre-gauge', 'tyre-fill', 'eng-gauge', 'eng-fill', 'tow', 'g-ball', 'g-dot', 'g-num',
-      'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
+      'gantry', 'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
       'res-l1', 'res-l2', 'res-l3', 'res-l4', 'res-l5', 'res-l6',
@@ -314,6 +314,7 @@ const UI = (() => {
   }
 
   /* ---------------- hud ---------------- */
+  let gantryN = -1;
   function hudTick() {
     const P = Game.P, perf = Game.perf;
     if (!perf) return;
@@ -337,6 +338,22 @@ const UI = (() => {
     /* slipstream: lit while the nose sits in a rival's wake — the same
        P.draft the drag in stepPlayer reads */
     if (el.tow) el.tow.classList.toggle('on', (P.draft || 0) > 0.25);
+
+    /* start-light gantry — five red lamps fill one every 0.4 s of the
+       countdown, hold all lit, then snap out at lights-out (the moment the
+       long beep and the clock arrive). It stays on screen, dark, for the
+       first 0.7 s of the race so the change is seen rather than cut. */
+    if (el.gantry) {
+      const cd = Game.state === 'countdown' ? (P.countdown || 0) : -1;
+      const n = cd >= 0 ? clamp(Math.floor((3.0 - cd) / 0.4) + 1, 0, 5) : 0;
+      const vis = cd >= 0 || (Game.state === 'race' && (P.raceTime || 0) < 700);
+      if (n !== gantryN) {
+        gantryN = n;
+        const lamps = el.gantry.children;
+        for (let i = 0; i < lamps.length; i++) lamps[i].classList.toggle('on', i < n);
+      }
+      el.gantry.classList.toggle('on', vis);
+    }
 
     const nf = el['nitro-fill'];
     const pct = clamp(P.nitro / P.nitroMax, 0, 1);

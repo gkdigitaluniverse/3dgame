@@ -2,6 +2,12 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2026-12-30 (update 2) — start lights: grid par paanching laal lamps, ek-ek karke jalti hain aur GO par ek saath bujhti hain
+- Pehle countdown sirf 3-2-1 numbers aur beep tha. Ab screen ke upar ek chhoti start-light gantry hai: paanch laal lamps, countdown ke 0.4 s par ek jalti hai, aakhri 1.4 s tak saari lit rehti hain, phir lights-out par ek saath bujh jaati hain — wahi pal jab lambi beep bajti hai aur clock 0 se chalu hota hai
+- Lamps ka number seedha `P.countdown` se nikalta hai (`floor((3.0 - cd) / 0.4) + 1`, 0-5 clamp), koi naya timer ya state nahi — `hudTick` mein 12 lines, wahi jagah jahan se g-meter aur TYRE/ENG bars padhe jaate hain. Lights out ke baad gantry 0.7 s tak dark dikhti hai (`P.raceTime < 700`), phir fade ho jaati hai, taaki cut na lage
+- 3/2/1 ka bada message waisa hi rehta hai, gantry uske upar 19% par hai (sun disc se neeche, speedo/minimap se door). Portrait mein bhi chips se overlap nahi
+- Files: `source/src/index.html` (`#gantry`), `source/src/style.css` (`.gantry`), `source/src/ui.js` (hudTick + el registry). `index.html` rebuild kiya gaya
+
 ## 2026-12-30 — G-meter: dial ke bagal ek chhoti ball jo car ke saath jhukti hai
 - Pehle cornering aur braking ka asar sirf car ke roll/pitch aur tyre squeal se mehsoos hota tha — kitna g chal raha hai, wo kahin dikhta nahi tha. Ab speedo ke bagal ek chhoti G-ball hai: dot side mein jhukta hai cornering g se, brake par upar chadh jaata hai, throttle par neeche baith jaata hai
 - Dono number seedhe `stepPlayer` se aate hain, steering input se nahi: `P.latG = vF × yawRate / 9.81` (jis yawRate se gaadi sach mein mudti hai, right turn positive) aur `P.lonG = aF / 9.81` (wahi aF jo drive/brake force lagata hai). Isliye wheelspin wale launch par ball pehle thoda kam dikhati hai, aur gear badalne par jhatka bhi — kyunki force badalta hai, input nahi

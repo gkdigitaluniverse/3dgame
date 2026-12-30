@@ -425,6 +425,29 @@ html,body{
 .tbtn--nitro.act{ background:radial-gradient(circle at 50% 30%, rgba(120,220,255,.9), rgba(20,90,150,.9)); color:#04202e; }
 .tbtn__row{ display:flex; gap:8px; align-items:flex-end; }
 
+/* start-light gantry — five red lamps over the road during the countdown.
+   One more lamp every 0.4 s, all five held for the last 1.4 s, then the
+   whole row snaps out at lights-out (the long beep). The 3/2/1 message
+   stays as the echo; the gantry is the thing a driver actually watches. */
+.gantry{
+  position:absolute; left:50%; top:calc(var(--safe-t) + 19%); transform:translateX(-50%);
+  display:flex; gap:9px; padding:8px 13px; border-radius:999px;
+  background:rgba(6,9,13,.66); border:1px solid var(--line-2); box-shadow:var(--hud-shadow);
+  opacity:0; transition:opacity .2s; pointer-events:none; z-index:12;
+}
+.gantry.on{ opacity:1; }
+.gantry i{
+  display:block; width:14px; height:14px; border-radius:50%;
+  background:radial-gradient(circle at 38% 32%, rgba(92,22,15,.9), rgba(22,8,6,.95));
+  border:1px solid rgba(255,80,60,.22);
+  transition:background .08s, box-shadow .08s, border-color .08s;
+}
+.gantry i.on{
+  background:radial-gradient(circle at 38% 32%, #ffd2b2, #ff3b20 55%, #a01408);
+  border-color:rgba(255,120,90,.9);
+  box-shadow:0 0 12px 2px rgba(255,60,30,.75), 0 0 30px rgba(255,40,20,.35);
+}
+
 /* center messages */
 .msg{
   position:absolute; left:0; right:0; top:34%; text-align:center; z-index:12;
@@ -688,6 +711,10 @@ input[type=range]::-moz-range-thumb{ width:20px; height:20px; border-radius:50%;
         <button class="tbtn tbtn--gas" id="t-gas" aria-label="Accelerate">GAS</button>
       </div>
       <div class="wheel" id="wheel"><div class="wheel__ring"><span></span></div></div>
+    </div>
+
+    <div class="gantry" id="gantry" aria-hidden="true">
+      <i></i><i></i><i></i><i></i><i></i>
     </div>
 
     <div class="msg" id="msg"></div>
@@ -6095,7 +6122,7 @@ const UI = (() => {
       'tracks-mode', 'btn-launch', 'hud-lap', 'hud-lap-l', 'hud-time', 'hud-pos', 'hud-pos-l',
       'hud-delta', 'hud-coins', 'spd-arc', 'spd-needle', 'spd-num', 'spd-gear', 'spd-ticks', 'spd-shift', 'nitro-fill',
       'tyre-gauge', 'tyre-fill', 'eng-gauge', 'eng-fill', 'tow', 'g-ball', 'g-dot', 'g-num',
-      'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
+      'gantry', 'msg', 'toast', 'flash', 'minimap', 'touch', 'wheel', 'load-fill', 'load-txt',
       'res-title', 'res-sub', 'res-stars', 'res-time', 'res-bestlap', 'res-pos',
       'res-speed', 'res-coins', 'res-drift', 'res-reward', 'rotate-hint',
       'res-l1', 'res-l2', 'res-l3', 'res-l4', 'res-l5', 'res-l6',
@@ -6250,6 +6277,7 @@ const UI = (() => {
   }
 
   /* ---------------- hud ---------------- */
+  let gantryN = -1;
   function hudTick() {
     const P = Game.P, perf = Game.perf;
     if (!perf) return;
@@ -6273,6 +6301,22 @@ const UI = (() => {
     /* slipstream: lit while the nose sits in a rival's wake — the same
        P.draft the drag in stepPlayer reads */
     if (el.tow) el.tow.classList.toggle('on', (P.draft || 0) > 0.25);
+
+    /* start-light gantry — five red lamps fill one every 0.4 s of the
+       countdown, hold all lit, then snap out at lights-out (the moment the
+       long beep and the clock arrive). It stays on screen, dark, for the
+       first 0.7 s of the race so the change is seen rather than cut. */
+    if (el.gantry) {
+      const cd = Game.state === 'countdown' ? (P.countdown || 0) : -1;
+      const n = cd >= 0 ? clamp(Math.floor((3.0 - cd) / 0.4) + 1, 0, 5) : 0;
+      const vis = cd >= 0 || (Game.state === 'race' && (P.raceTime || 0) < 700);
+      if (n !== gantryN) {
+        gantryN = n;
+        const lamps = el.gantry.children;
+        for (let i = 0; i < lamps.length; i++) lamps[i].classList.toggle('on', i < n);
+      }
+      el.gantry.classList.toggle('on', vis);
+    }
 
     const nf = el['nitro-fill'];
     const pct = clamp(P.nitro / P.nitroMax, 0, 1);
