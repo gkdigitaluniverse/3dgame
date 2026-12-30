@@ -188,7 +188,9 @@ class OpenWorld {
       parts.push({ geo: CYL(0.2, 0.3, 2.4, 6), matrix: T(x, 1.2, z), color: 0x4a3a28 });
       parts.push({ geo: CYL(0.05, 1.5, 2.6, 7), matrix: T(x, 3.4, z), color: 0x2f5b33 });
     }
-    const mesh = new THREE.Mesh(mergeParts(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+    /* park trees take the same wind as the circuit's — one merged mesh per
+       park, so the whole park's crowns lean together on the same phase */
+    const mesh = new THREE.Mesh(mergeParts(parts), windSway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.22, 0.9, 4.6));
     mesh.castShadow = true;
     g.add(mesh);
   }

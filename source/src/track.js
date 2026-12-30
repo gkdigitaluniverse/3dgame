@@ -90,6 +90,46 @@ void main() {`)
   return mat;
 }
 
+/* ---------- wind: roadside foliage sways ----------
+   Every palm, tree, bush and cactus on a circuit is an InstancedMesh whose
+   matrices are written once and never touched again, so the scenery sits
+   frozen like a painted backdrop. Rewriting 500 instance matrices a frame
+   would cost more than the scenery itself, so the sway lives in the vertex
+   shader: the instance's own world position is its phase, so neighbours are
+   out of step and a gust reads as it travels across the field instead of the
+   whole set moving as one block. Only the top of the plant moves (a
+   smoothstep on local height) and the offset is added in world space after
+   the instance matrix, so a 7 m palm and a 1 m bush bend by the same few
+   centimetres whatever their scale. One shared clock drives every material:
+   one uniform write a frame (WIND, set in game.js). Rocks get nothing — they
+   are the one thing out there that is meant to be rigid. */
+const WIND = { value: 0 };
+function windSway(mat, amp, h0, h1) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWind = WIND;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uWind;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+  {
+    #ifdef USE_INSTANCING
+      vec3 wBase = instanceMatrix[3].xyz;
+    #else
+      vec3 wBase = modelMatrix[3].xyz;
+    #endif
+    float wPh = wBase.x * 0.13 + wBase.z * 0.19;
+    float wGust = 0.62 + 0.38 * sin(uWind * 0.27 + wPh * 0.4);
+    float wSway = (sin(uWind * 1.15 + wPh) + 0.45 * sin(uWind * 2.4 + wPh * 1.7)) * wGust;
+    float wH = smoothstep(${h0.toFixed(2)}, ${h1.toFixed(2)}, position.y);
+    vec3 wOff = vec3(wSway * wH * ${amp.toFixed(3)}, 0.0, wSway * wH * ${(amp * 0.55).toFixed(3)});
+    mvPosition.xyz += (viewMatrix * vec4(wOff, 0.0)).xyz;
+    gl_Position = projectionMatrix * mvPosition;
+  }`);
+  };
+  mat.customProgramCacheKey = () => 'windSway_' + amp + '_' + h0 + '_' + h1;
+  mat.needsUpdate = true;
+  return mat;
+}
+
 /* ---------------- shared textures ---------------- */
 const TexCache = {};
 function tex(name, fn) { return TexCache[name] || (TexCache[name] = fn()); }
@@ -555,21 +595,21 @@ class Track {
 
     /* --- trees / rocks / cacti --- */
     if (set === 'coast') {
-      this._instanced(g, this._palmGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
+      this._instanced(g, this._palmGeo(), windSway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), 0.34, 1.0, 6.5),
         Math.round(160 * [0.5, 0.8, 1][q]), 18, 150, place, rnd, 0.85, 1.5, true);
-      this._instanced(g, this._bushGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+      this._instanced(g, this._bushGeo(), windSway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.10, 0.15, 1.3),
         Math.round(220 * [0.4, 0.75, 1][q]), 8, 90, place, rnd, 0.7, 1.6);
       this._instanced(g, this._rockGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
         Math.round(90 * [0.4, 0.75, 1][q]), 10, 130, place, rnd, 0.7, 2.4);
     } else if (set === 'canyon') {
-      this._instanced(g, this._cactusGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
+      this._instanced(g, this._cactusGeo(), windSway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), 0.12, 0.4, 2.8),
         Math.round(120 * [0.5, 0.8, 1][q]), 14, 130, place, rnd, 0.8, 1.4);
       this._instanced(g, this._rockGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98 }),
         Math.round(200 * [0.4, 0.75, 1][q]), 8, 140, place, rnd, 0.9, 3.4);
-      this._instanced(g, this._bushGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+      this._instanced(g, this._bushGeo(), windSway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.08, 0.15, 1.3),
         Math.round(110 * [0.4, 0.7, 1][q]), 8, 90, place, rnd, 0.5, 1.1);
     } else {
-      this._instanced(g, this._treeGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+      this._instanced(g, this._treeGeo(), windSway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.28, 0.9, 6.0),
         Math.round(120 * [0.5, 0.8, 1][q]), 12, 110, place, rnd, 0.85, 1.4);
       this._buildings(g, place, rnd, q);
       this._lamps(g, place, rnd, q);
@@ -595,15 +635,35 @@ class Track {
     mesh.receiveShadow = false;
     mesh.frustumCulled = true;
     let n = 0;
+    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9, sTop = sMin;
     for (let i = 0; i < count; i++) {
       const p = place(minOff, maxOff);
       if (!p) continue;
       const s = sMin + rnd() * (sMax - sMin);
       const m = TRS(p.x, 0, p.z, 0, rnd() * TAU, 0, s, s * (0.9 + rnd() * 0.25), s);
       mesh.setMatrixAt(n++, m);
+      if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+      if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z;
+      if (s > sTop) sTop = s;
     }
     mesh.count = n;
     mesh.instanceMatrix.needsUpdate = true;
+    /* frustum culling on an InstancedMesh in three r149 only knows the
+       geometry's own bounding sphere — one plant, centred on the origin.
+       Every instance standing anywhere else on a 1 km circuit was therefore
+       culled the moment the middle of the map left the screen, so the whole
+       verge (palms, bushes, rocks, cacti) was silently never drawn. The
+       instances are placed once and never move, so the real extent is cheap
+       to measure right here: one sphere around every placed copy, written
+       onto the geometry the culler reads. Culling keeps working, it just
+       now culls the field instead of the empty origin. */
+    if (n > 0) {
+      if (!geo.boundingSphere) geo.computeBoundingSphere();
+      const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+      const r = Math.hypot(maxX - minX, maxZ - minZ) / 2 +
+                (geo.boundingSphere ? geo.boundingSphere.radius : 8) * sTop;
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 0, cz), r);
+    }
     parent.add(mesh);
   }
 

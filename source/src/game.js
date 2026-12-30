@@ -1855,6 +1855,9 @@ const Game = (() => {
      ============================================================ */
   function updateWorld(dt) {
     const time = performance.now() / 1000;
+    /* the one clock the foliage shader reads — trees, palms, bushes and
+       cacti all sway off it (see windSway in track.js) */
+    WIND.value = time;
     /* traffic */
     if (trafficPool.open) {
       const lim = world.half + world.cell * 0.8;
