@@ -130,6 +130,94 @@ function windSway(mat, amp, h0, h1) {
   return mat;
 }
 
+/* ---------- rain: a curtain of falling streaks that follows the camera ----------
+   Neo Harbour is a wet theme — puddles and spray already tell you the road is
+   soaked, but the sky above it was dry. Simulating a few thousand drops on the
+   CPU and re-uploading their positions every frame is the obvious way; this
+   does it in the vertex shader instead. Each drop has one fixed position in a
+   box that tiles the world infinitely: it falls (and drifts with the wind) by
+   `mod`-ing against the box, and the box itself is carried along with the
+   camera, so the rain is always around the lens and never re-uploaded. Two
+   vertices per drop (aTail 0 / 1) make the streak: the tail trails upwind
+   along the fall vector, so faster drops draw longer lines. Only two uniforms
+   a frame: the camera position and the clock. */
+function rainSystem(parent, quality) {
+  const count = quality >= 2 ? 2600 : (quality === 1 ? 1600 : 900);
+  const BX = 56, BY = 22, BZ = 56;
+  const pos = new Float32Array(count * 2 * 3);
+  const tail = new Float32Array(count * 2);
+  const seed = new Float32Array(count * 2);
+  const rnd = mulberry32(4242);
+  for (let i = 0; i < count; i++) {
+    const x = rnd() * BX, y = rnd() * BY, z = rnd() * BZ, s = rnd();
+    for (let k = 0; k < 2; k++) {
+      const v = i * 2 + k;
+      pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
+      tail[v] = k;
+      seed[v] = s;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aTail', new THREE.BufferAttribute(tail, 1));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: true,
+    blending: THREE.AdditiveBlending, fog: false,
+    uniforms: {
+      uCam: { value: new THREE.Vector3() },
+      uBox: { value: new THREE.Vector3(BX, BY, BZ) },
+      uWind: { value: new THREE.Vector2(1.6, 0.9) },
+      uTime: { value: 0 },
+      uLen: { value: 0.62 },
+      uColor: { value: new THREE.Color(0.55, 0.66, 0.86) },
+      uOpacity: { value: 0.45 }
+    },
+    vertexShader: `
+      uniform vec3 uCam; uniform vec3 uBox; uniform vec2 uWind;
+      uniform float uTime; uniform float uLen;
+      attribute float aTail; attribute float aSeed;
+      varying float vFade;
+      void main() {
+        vec3 p = position;
+        float fall = 17.0 + aSeed * 11.0;             /* m/s, 17-28 */
+        p.y = mod(p.y - uTime * fall, uBox.y);
+        p.x = mod(p.x + uTime * uWind.x, uBox.x);
+        p.z = mod(p.z + uTime * uWind.y, uBox.z);
+
+        /* the box travels with the camera: a drop sits at its own world
+           position wrapped into the box around the lens. A drop only jumps
+           sides at the moment it crosses the far edge of the box, where the
+           distance fade has already taken it to zero, so the field never
+           pops as the car drives. */
+        vec3 w = uCam + mod(p - uCam, uBox) - uBox * 0.5;
+
+        /* the tail vertex trails upwind along the fall vector */
+        vec3 dir = normalize(vec3(uWind.x, -fall, uWind.y));
+        w -= dir * (uLen * aTail * (0.6 + aSeed * 0.8));
+
+        vec4 mv = viewMatrix * vec4(w, 1.0);
+        float d = length(mv.xyz);
+        /* nothing right in the lens, nothing at the far edge of the tile */
+        vFade = smoothstep(2.0, 6.0, d) * (1.0 - smoothstep(uBox.x * 0.30, uBox.x * 0.5, d));
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uOpacity;
+      varying float vFade;
+      void main() {
+        gl_FragColor = vec4(uColor, uOpacity * vFade);
+      }`
+  });
+
+  const mesh = new THREE.LineSegments(geo, mat);
+  mesh.frustumCulled = false;     /* the shader moves the vertices, the bounds would lie */
+  mesh.renderOrder = 5;
+  parent.add(mesh);
+  return mat;
+}
+
 /* ---------------- shared textures ---------------- */
 const TexCache = {};
 function tex(name, fn) { return TexCache[name] || (TexCache[name] = fn()); }
@@ -418,6 +506,9 @@ class Track {
     /* sky + lights */
     this._sky();
     this._lights();
+
+    /* a wet circuit also gets weather: falling rain (see rainSystem) */
+    if (th.wet) this.rain = rainSystem(g, this.quality);
 
     return g;
   }

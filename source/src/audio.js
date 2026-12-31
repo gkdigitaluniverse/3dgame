@@ -5,7 +5,7 @@
    ============================================================ */
 const SFX = (() => {
   let ctx = null, master = null, bus = null, noiseBuf = null;
-  let eng = null, skidN = null, windN = null, nitroN = null, boostOsc = null, kerbN = null, gravelN = null;
+  let eng = null, skidN = null, windN = null, nitroN = null, boostOsc = null, kerbN = null, gravelN = null, rainN = null;
   let rivalN = null;
   let muted = false, started = false;
 
@@ -131,6 +131,17 @@ const SFX = (() => {
     wn.connect(wnLP); wnLP.connect(wnG); wnG.connect(bus); wn.start();
     windN = { g: wnG, f: wnLP };
 
+    /* ---- rain bed (wet circuits only) ----
+       The wind layer is a low rush, so rain needs its own top end: a high
+       band of the same noise loop, above the engine and the tyres, with a
+       slow fade so it swells in with the weather instead of switching on. */
+    const rn = noiseSource();
+    const rnHP = ctx.createBiquadFilter(); rnHP.type = 'highpass'; rnHP.frequency.value = 1400;
+    const rnBP = ctx.createBiquadFilter(); rnBP.type = 'bandpass'; rnBP.frequency.value = 4200; rnBP.Q.value = 0.5;
+    const rnG = ctx.createGain(); rnG.gain.value = 0;
+    rn.connect(rnHP); rnHP.connect(rnBP); rnBP.connect(rnG); rnG.connect(bus); rn.start();
+    rainN = { g: rnG, f: rnBP };
+
     /* ---- rival car, the one you are racing ----
        Until now an opponent was silent: it arrived in your mirror as a
        shape and a tail lamp and nothing else, which is exactly the thing
@@ -206,6 +217,7 @@ const SFX = (() => {
     if (windN) windN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
     if (kerbN) kerbN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
     if (gravelN) gravelN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+    if (rainN) rainN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
     if (rivalN) rivalN.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
   }
   function skid(a) {
@@ -240,6 +252,14 @@ const SFX = (() => {
     if (!windN || !ctx) return;
     windN.g.gain.setTargetAtTime(Math.min(0.09, s * 0.09), ctx.currentTime, 0.15);
     windN.f.frequency.setTargetAtTime(500 + s * 900, ctx.currentTime, 0.2);
+  }
+  /* rain(a): a = 0…1 — 1 on a wet circuit, 0 everywhere else. Slow time
+     constants, so the bed fades in and out with the weather. */
+  function rain(a) {
+    if (!rainN || !ctx) return;
+    const amt = Math.min(1, Math.max(0, a));
+    rainN.g.gain.setTargetAtTime(amt * 0.05, ctx.currentTime, 0.4);
+    rainN.f.frequency.setTargetAtTime(3800 + amt * 900, ctx.currentTime, 0.5);
   }
   /* rival(dist, closing, pan, revs) — the nearest rival's engine bed
        dist    metres to that car (0 = alongside)
@@ -405,7 +425,7 @@ const SFX = (() => {
   }
 
   return {
-    init, resume, setMuted, isMuted, engine, engineOff, skid, wind, kerb, gravel, nitro,
+    init, resume, setMuted, isMuted, engine, engineOff, skid, wind, rain, kerb, gravel, nitro,
     rival, rivalOff, rivalPass,
     coin, crash, beep, click, whoosh, levelUp, shift, pop,
     get ready() { return started; }

@@ -1938,6 +1938,17 @@ const Game = (() => {
       track.sea.material.map.offset.y = (time * 0.006) % 1;
       track.sea.material.map.offset.x = (time * 0.003) % 1;
     }
+    /* rain (wet circuits only): two uniform writes — the drops are wrapped
+       around the camera inside the vertex shader, nothing is re-uploaded */
+    if (track && track.rain) {
+      const ru = track.rain.uniforms;
+      ru.uTime.value = time;
+      ru.uCam.value.copy(camera.position);
+      ru.uWind.value.set(1.5 + 1.1 * Math.sin(time * 0.13), 0.9 + 0.7 * Math.sin(time * 0.09 + 1.7));
+      SFX.rain(1);
+    } else {
+      SFX.rain(0);
+    }
     if (env && env.sun) {
       const th = env.theme;
       env.sun.position.set(P.pos.x + th.sunPos[0] * 90, 90 + th.sunPos[1] * 60, P.pos.z + th.sunPos[2] * 90);
