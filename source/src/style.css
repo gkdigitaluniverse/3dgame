@@ -84,6 +84,12 @@ html,body{
   position:absolute; inset:0; width:100%; height:100%;
   pointer-events:none; z-index:4;
 }
+/* rain beads on the lens / windscreen — same layer as the speed streaks,
+   drawn after it so water sits on top of everything the camera sees */
+#lensfx{
+  position:absolute; inset:0; width:100%; height:100%;
+  pointer-events:none; z-index:4;
+}
 
 /* ---------- screens ---------- */
 .screen{

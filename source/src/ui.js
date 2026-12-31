@@ -140,6 +140,158 @@ const FX = (() => {
   };
 })();
 
+/* ============================================================
+   LENS — rain on the glass.
+   Yesterday the wet circuits got falling rain in 3D. What the camera
+   itself looks through was still dry. This is a 2D overlay above the
+   canvas (under the HUD): a few dozen beads of water sitting on the
+   lens / windscreen, each one a pre-rendered sprite (one drawImage
+   per bead, no gradients rebuilt per frame). At a crawl they creep
+   down the glass; as the car gets quick the airflow pins them into
+   vertical streaks and blows them off the top, which is the one cue
+   that makes a rain race read as a rain race from inside the car.
+   Dry themes never draw at all — the canvas stays empty.
+   ============================================================ */
+const LENS = (() => {
+  const N = 52;
+  let cv = null, ctx = null, w = 0, h = 0, k = 1;
+  let level = 0, blow = 0, t = 0, drawn = 0, sprite = null;
+
+  let seed = 90210;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const drops = [];
+  for (let i = 0; i < N; i++) {
+    drops.push({
+      x: rnd(), y: rnd(),
+      r: 0.006 + rnd() * rnd() * 0.024,   /* radius as a fraction of min(w,h) */
+      sp: 0.55 + rnd() * 0.95,            /* how eagerly the airflow takes it */
+      wf: 0.4 + rnd() * 1.1,              /* wobble rate */
+      ph: rnd() * TAU,
+      a: 0.45 + rnd() * 0.5
+    });
+  }
+
+  /* one bead, drawn once: dark refracted rim, bright crescent at the
+     bottom (the world upside down in the drop) and a specular dot */
+  function buildSprite() {
+    const s = 96;
+    const c = document.createElement('canvas');
+    c.width = c.height = s;
+    const x = c.getContext('2d');
+    if (!x) return null;
+    const R = s / 2;
+    x.save();
+    x.beginPath(); x.arc(R, R, R * 0.93, 0, TAU); x.clip();
+
+    const body = x.createRadialGradient(R * 0.66, R * 0.60, R * 0.06, R, R, R * 0.96);
+    body.addColorStop(0, 'rgba(12,20,30,0.34)');
+    body.addColorStop(0.62, 'rgba(30,48,64,0.16)');
+    body.addColorStop(0.90, 'rgba(170,205,235,0.30)');
+    body.addColorStop(1, 'rgba(205,230,250,0.06)');
+    x.fillStyle = body;
+    x.fillRect(0, 0, s, s);
+
+    const cres = x.createRadialGradient(R, R * 1.52, R * 0.06, R, R * 1.52, R * 0.92);
+    cres.addColorStop(0, 'rgba(255,255,255,0.30)');
+    cres.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = cres;
+    x.fillRect(0, 0, s, s);
+
+    x.strokeStyle = 'rgba(200,226,248,0.22)';
+    x.lineWidth = s * 0.030;
+    x.beginPath(); x.arc(R, R, R * 0.90, 0, TAU); x.stroke();
+
+    x.fillStyle = 'rgba(255,255,255,0.88)';
+    x.beginPath(); x.arc(R * 0.66, R * 0.62, R * 0.14, 0, TAU); x.fill();
+    x.fillStyle = 'rgba(255,255,255,0.40)';
+    x.beginPath(); x.arc(R * 0.78, R * 0.44, R * 0.07, 0, TAU); x.fill();
+
+    x.restore();
+    return c;
+  }
+
+  function init() {
+    cv = document.getElementById('lensfx');
+    if (!cv || !cv.getContext) return;
+    ctx = cv.getContext('2d');
+    sprite = buildSprite();
+    resize();
+    window.addEventListener('resize', resize);
+  }
+
+  function resize() {
+    if (!cv) return;
+    /* half-res buffer, exactly like the speed streaks: these are soft
+       blobs and a full-res repaint every frame is the only cost here */
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    w = Math.max(2, Math.round((cv.clientWidth || window.innerWidth) * 0.5 * dpr));
+    h = Math.max(2, Math.round((cv.clientHeight || window.innerHeight) * 0.5 * dpr));
+    cv.width = w; cv.height = h;
+    k = Math.min(w, h) || 1;
+    drawn = 0;
+  }
+
+  function respawn(d, fromBottom) {
+    d.x = rnd();
+    d.y = fromBottom ? 1.06 + rnd() * 0.10 : -0.10 - rnd() * 0.10;
+    d.r = 0.006 + rnd() * rnd() * 0.024;
+    d.a = 0.45 + rnd() * 0.5;
+  }
+
+  function update(dt) {
+    if (!ctx || !sprite) return;
+    const P = Game.P, perf = Game.perf;
+    const wet = !!(Game.track && Game.track.rain) &&
+                (Game.state === 'race' || Game.state === 'countdown');
+    level = damp(level, wet ? 1 : 0, wet ? 1.6 : 3.0, dt);
+
+    if (level < 0.015) {
+      if (drawn) { ctx.clearRect(0, 0, w, h); drawn = 0; }
+      blow = 0;
+      return;
+    }
+    t += dt;
+
+    const ratio = perf ? clamp(Math.abs(P.vF) / perf.maxSpeed, 0, 1.2) : 0;
+    /* below ~15% speed the beads only creep; past ~65% they are pinned
+       flat against the glass and shot off the top */
+    blow = damp(blow, clamp((ratio - 0.15) / 0.50, 0, 1), 3, dt);
+
+    ctx.clearRect(0, 0, w, h);
+    drawn = 1;
+    const view = Game.camMode === 1 ? 1.22 : 1;   /* cockpit: it is the windscreen */
+    const stretch = 1 + blow * 1.9;
+
+    for (let i = 0; i < N; i++) {
+      const d = drops[i];
+      if (blow > 0.02) {
+        d.y -= dt * (0.03 + blow * (0.45 + d.sp * 0.85));
+        if (d.y < -0.16) respawn(d, true);
+      } else {
+        d.y += dt * d.sp * 0.030;                 /* slow bead down the glass */
+        if (d.y > 1.16) respawn(d, false);
+      }
+      d.x += Math.sin(t * d.wf + d.ph) * dt * 0.010;
+
+      const r = d.r * k * (0.85 + blow * 0.25);
+      const px = d.x * w, py = d.y * h;
+      const sy = r * stretch;
+      const a = d.a * level * view * (1 - 0.48 * blow);
+      if (a < 0.015) continue;
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.drawImage(sprite, px - r, py - sy, r * 2, sy * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  return {
+    init, update,
+    get level() { return level; }, get blow() { return blow; },
+    get drawn() { return drawn; }, get canvas() { return cv; },
+    get count() { return N; }
+  };
+})();
+
 const OPEN_CARD = {
   id: 'meridian', name: 'Meridian City', sub: 'Open world · free roam',
   open: true, laps: 0, reward: 0
