@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2027-01-02 — brake dive aur throttle squat ab camera tak aate hain: braking par nazar jhukti hai, power par uthti hai
+- Body to pehle se weight transfer par pitch karti thi (`P.pitch`, ±4°), par camera bilkul seedha rehta tha — uski aim height hardcoded `1.02` thi, isliye car jitna bhi dive kare, horizon ek hi jagah chipka rehta tha. Ab chase aur cockpit dono camera usi pitch ko follow karte hain: brake par aim neeche, throttle par upar
+- Nayi state `camPitch` (damp rate 9) `P.pitch` ko follow karta hai, aur aim offset `-tan(camPitch) × ahead × 0.8` hai — matlab lead distance ke saath badhta hai (zyada speed = zyada dive), ±0.85 m par clamp, aur cockpit mein 1.15× (aankh nose ke paas hai). Koi naya draw call, mesh ya texture nahi
+- Bank roll (`camRoll`) se alag layer hai, dono ek saath chalte hain: corner mein tilt aur braking par dive
+- Files: `source/src/game.js` (`camPitch` declaration + `updateCamera` mein aim height). `index.html` rebuild kiya gaya
+- Test: headless chromium — menu load, zero console error / pageerror; Neo Harbour par countdown ke baad 330 physics steps bina exception ke (throttle 200 steps → 22.8 m/s, brake 40 steps → 9.2, throttle wapas → 16.6), teeno camera modes clean. Debug copy par naapa: camera direction ka y throttle par −0.0745, brake par −0.1287 (≈ 3.1° extra dive), `P.pitch` +0.07 tak
+
 ## 2027-01-01 (update 2) — Meridian City mein bhi ab barish girti hai: wet night city ka aasman bhi geela
 - Open world city (Meridian) ka theme shuru se hi wet hai — puddles, tyre spray, geele tarmac — par uske upar ka aasman sukha tha, kyunki barish ka system sirf circuit ke `Track` par banta tha. Ab wahi `rainSystem` (track.js) city par bhi lagta hai: 2600 streaks (quality 2), 17–28 m/s, hawa ke saath tirchi, aur woh box camera ke saath chalta hai to poore 4200 m ke map par bhi per frame do uniform hi likhe jaate hain
 - Do jagah ka hook badla: `updateWorld` ab `track.rain` ya `world.rain` — jo bhi loaded ho — uske uniforms bharta hai (pehle sirf `track.rain` dekhta tha, isliye city mein barish update hi nahi hoti), aur `LENS` (glass par boondein) ab `Game.env.rain` dekhta hai, to city mein bhi camera ke sheeshe par boondein baithti hain aur speed par streak ban ke udti hain. Rain bed (`SFX.rain`) wahi ek line se city mein bhi bajta hai

@@ -1551,7 +1551,7 @@ const Game = (() => {
   /* ============================================================
      CAMERA
      ============================================================ */
-  let camMode = 0, camRoll = 0, camLead = 0;
+  let camMode = 0, camRoll = 0, camLead = 0, camPitch = 0;
   function updateCamera(dt) {
     const fwdX = Math.sin(P.yaw), fwdZ = Math.cos(P.yaw);
     const spd = Math.abs(P.vF);
@@ -1621,7 +1621,17 @@ const Game = (() => {
     camLead = damp(camLead, leadT, Math.abs(leadT) > Math.abs(camLead) ? 7 : 4, dt);
     const rgX = Math.cos(P.yaw), rgZ = -Math.sin(P.yaw);
 
-    tmpV.set(P.pos.x + fwdX * ahead + rgX * camLead, 1.02,
+    /* brake dive / throttle squat — the body already pitches with weight
+       transfer, but the camera stayed dead level, so the horizon never
+       moved. A camera bolted to the chassis tips with it: the aim point
+       drops under braking and lifts under power, which is what sells the
+       weight of the car far more than the body roll alone. Damped on the
+       same rate as the body pitch, so the two never fight. */
+    camPitch = damp(camPitch, P.pitch || 0, 9, dt);
+    const pitchY = clamp(-Math.tan(camPitch) * ahead * 0.8, -0.85, 0.85) *
+                   (camMode === 1 ? 1.15 : 1);
+
+    tmpV.set(P.pos.x + fwdX * ahead + rgX * camLead, 1.02 + pitchY,
              P.pos.z + fwdZ * ahead + rgZ * camLead);
     camera.lookAt(tmpV);
 
