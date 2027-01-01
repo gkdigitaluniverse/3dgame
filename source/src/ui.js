@@ -241,7 +241,9 @@ const LENS = (() => {
   function update(dt) {
     if (!ctx || !sprite) return;
     const P = Game.P, perf = Game.perf;
-    const wet = !!(Game.track && Game.track.rain) &&
+    /* wet glass wherever the loaded world is wet: a rain circuit, or the
+       open-world city, whose rain hangs on the world instead of a track */
+    const wet = !!(Game.env && Game.env.rain) &&
                 (Game.state === 'race' || Game.state === 'countdown');
     level = damp(level, wet ? 1 : 0, wet ? 1.6 : 3.0, dt);
 

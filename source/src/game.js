@@ -1938,10 +1938,13 @@ const Game = (() => {
       track.sea.material.map.offset.y = (time * 0.006) % 1;
       track.sea.material.map.offset.x = (time * 0.003) % 1;
     }
-    /* rain (wet circuits only): two uniform writes — the drops are wrapped
-       around the camera inside the vertex shader, nothing is re-uploaded */
-    if (track && track.rain) {
-      const ru = track.rain.uniforms;
+    /* rain (wet themes only): two uniform writes — the drops are wrapped
+       around the camera inside the vertex shader, nothing is re-uploaded.
+       The open-world city is wet too, and its rain lives on `world`, not
+       on a circuit, so look at whichever of the two is loaded. */
+    const rainMat = (track && track.rain) || (world && world.rain) || null;
+    if (rainMat) {
+      const ru = rainMat.uniforms;
       ru.uTime.value = time;
       ru.uCam.value.copy(camera.position);
       ru.uWind.value.set(1.5 + 1.1 * Math.sin(time * 0.13), 0.9 + 0.7 * Math.sin(time * 0.09 + 1.7));

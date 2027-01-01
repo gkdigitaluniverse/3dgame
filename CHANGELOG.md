@@ -2,6 +2,13 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2027-01-01 (update 2) — Meridian City mein bhi ab barish girti hai: wet night city ka aasman bhi geela
+- Open world city (Meridian) ka theme shuru se hi wet hai — puddles, tyre spray, geele tarmac — par uske upar ka aasman sukha tha, kyunki barish ka system sirf circuit ke `Track` par banta tha. Ab wahi `rainSystem` (track.js) city par bhi lagta hai: 2600 streaks (quality 2), 17–28 m/s, hawa ke saath tirchi, aur woh box camera ke saath chalta hai to poore 4200 m ke map par bhi per frame do uniform hi likhe jaate hain
+- Do jagah ka hook badla: `updateWorld` ab `track.rain` ya `world.rain` — jo bhi loaded ho — uske uniforms bharta hai (pehle sirf `track.rain` dekhta tha, isliye city mein barish update hi nahi hoti), aur `LENS` (glass par boondein) ab `Game.env.rain` dekhta hai, to city mein bhi camera ke sheeshe par boondein baithti hain aur speed par streak ban ke udti hain. Rain bed (`SFX.rain`) wahi ek line se city mein bhi bajta hai
+- Dry themes (Costa Verde, Redrock) par `th.wet` false hai, to wahan rain mesh banta hi nahi — koi extra cost nahi
+- Files: `source/src/world.js` (build ke end mein `if (th.wet) this.rain = rainSystem(g, this.q)`), `source/src/game.js` (`rainMat` = track ya world), `source/src/ui.js` (LENS wet condition `Game.env.rain`). `index.html` rebuild kiya gaya
+- Test: headless chromium, menu load, zero console error / pageerror. Open world (Meridian) mein 60 updates bina exception ke — `world.rain` mojood, 1800 vertices (quality 0 par 900 boondein), `uTime` 0 → 2.67, `uCam` camera ke saath (0, 2.65, 243.66), `LENS.level` 0.80 aur canvas drawn; Neo Harbour circuit par 40 updates clean (regression: `track.rain` 113.3, level 0.94); Costa Verde par level 0.047 tak gir kar canvas saaf
+
 ## 2027-01-01 — barish ab camera ke sheeshe par bhi hai: boondein ruki rehti hain, speed par streak ban ke ud jaati hain
 - Kal wet circuits par upar se barish girti thi, par jis kaanch se camera dekhta hai woh sukha tha. Ab Neo Harbour (aur city theme) par screen par ~52 paani ki boondein baithi rehti hain. Ruke hue car par woh dheere-dheere neeche sarkti hain (gravity), aur jaise hi speed badhti hai wahi boondein hawa se dab kar lambi vertical streak ban ke upar ud jaati hain — phir neeche se nayi boondein aati rehti hain
 - Poora effect ek 2D canvas overlay hai (`#lensfx`), 3D scene ya shader ko chhua nahi: speed streaks wala hi half-resolution buffer, aur boond ek baar pre-render ki hui sprite hai (radial gradient body, neeche safed crescent, upar specular dot) — har frame sirf ek `drawImage` per boond, koi gradient rebuild nahi

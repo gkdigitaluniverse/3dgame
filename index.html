@@ -2885,6 +2885,12 @@ class OpenWorld {
     this._sky(g);
     this._lights(g);
     this._gates(g, rnd);
+    /* Meridian is a wet theme: puddles and spray already soak the streets,
+       but nothing was falling out of the sky. The same vertex-shader rain
+       curtain the circuit uses (rainSystem, track.js) hangs over the city —
+       it is a box that follows the camera, so it costs two uniforms a frame
+       however big the map is. Dry themes would not build it at all. */
+    if (th.wet) this.rain = rainSystem(g, this.q);
     return g;
   }
 
@@ -5977,10 +5983,13 @@ const Game = (() => {
       track.sea.material.map.offset.y = (time * 0.006) % 1;
       track.sea.material.map.offset.x = (time * 0.003) % 1;
     }
-    /* rain (wet circuits only): two uniform writes — the drops are wrapped
-       around the camera inside the vertex shader, nothing is re-uploaded */
-    if (track && track.rain) {
-      const ru = track.rain.uniforms;
+    /* rain (wet themes only): two uniform writes — the drops are wrapped
+       around the camera inside the vertex shader, nothing is re-uploaded.
+       The open-world city is wet too, and its rain lives on `world`, not
+       on a circuit, so look at whichever of the two is loaded. */
+    const rainMat = (track && track.rain) || (world && world.rain) || null;
+    if (rainMat) {
+      const ru = rainMat.uniforms;
       ru.uTime.value = time;
       ru.uCam.value.copy(camera.position);
       ru.uWind.value.set(1.5 + 1.1 * Math.sin(time * 0.13), 0.9 + 0.7 * Math.sin(time * 0.09 + 1.7));
@@ -6399,7 +6408,9 @@ const LENS = (() => {
   function update(dt) {
     if (!ctx || !sprite) return;
     const P = Game.P, perf = Game.perf;
-    const wet = !!(Game.track && Game.track.rain) &&
+    /* wet glass wherever the loaded world is wet: a rain circuit, or the
+       open-world city, whose rain hangs on the world instead of a track */
+    const wet = !!(Game.env && Game.env.rain) &&
                 (Game.state === 'race' || Game.state === 'countdown');
     level = damp(level, wet ? 1 : 0, wet ? 1.6 : 3.0, dt);
 

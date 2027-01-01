@@ -170,6 +170,12 @@ class OpenWorld {
     this._sky(g);
     this._lights(g);
     this._gates(g, rnd);
+    /* Meridian is a wet theme: puddles and spray already soak the streets,
+       but nothing was falling out of the sky. The same vertex-shader rain
+       curtain the circuit uses (rainSystem, track.js) hangs over the city —
+       it is a box that follows the camera, so it costs two uniforms a frame
+       however big the map is. Dry themes would not build it at all. */
+    if (th.wet) this.rain = rainSystem(g, this.q);
     return g;
   }
 
