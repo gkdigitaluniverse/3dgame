@@ -4550,6 +4550,53 @@ const Game = (() => {
   /* lamp footprints per body: [frontZ, backZ, halfWidth, lampY] */
   const LAMP_SPEC = [[2.16, -2.16, 0.60, 0.72], [1.80, -1.80, 0.58, 0.72], [2.50, -2.50, 0.62, 0.80]];
 
+  /* ---------- rival corner pace ----------
+     A rival used to hold one flat speed for the whole lap: a hairpin taken
+     as fast as the straight before it, and a tail lamp that never once
+     changed. Curvature is read off the spline samples the track already
+     stores — the angle between the tangents either side of a sample, per
+     metre — then smoothed, taken as a maximum over the next ~30 m (a driver
+     lifts before the corner, not in it) and turned into a pace factor. The
+     factor is normalised by its harmonic mean, so the time a lap takes and
+     therefore the race itself stay exactly as they were. */
+  let rivalPace = null;
+  const RIVAL_LOOK = 30;
+  const LAMP_TINT = new THREE.Color(1, 1, 1);
+  function buildRivalPace() {
+    const N = track.N, ds = track.length / N;
+    const step = Math.max(1, Math.round(8 / ds));
+    const k = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const a = (i - step + N) % N, b = (i + step) % N;
+      const dot = track.tx[a] * track.tx[b] + track.tz[a] * track.tz[b];
+      k[i] = Math.acos(clamp(dot, -1, 1)) / (2 * step * ds);   /* rad per metre */
+    }
+    const sm = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      let sum = 0;
+      for (let j = -2; j <= 2; j++) sum += k[(i + j + N) % N];
+      sm[i] = sum / 5;
+    }
+    const ahead = Math.max(1, Math.round(RIVAL_LOOK / ds));
+    const raw = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      let m = 0;
+      for (let j = 0; j <= ahead; j++) { const v = sm[(i + j) % N]; if (v > m) m = v; }
+      raw[i] = clamp(1.12 - 29 * m, 0.66, 1.12);
+    }
+    /* scale the spread down to a believable amount, then pin the harmonic
+       mean at exactly 1 so the time a lap takes does not move */
+    let inv = 0;
+    for (let i = 0; i < N; i++) inv += 1 / raw[i];
+    const h = N / inv;
+    for (let i = 0; i < N; i++) raw[i] = 1 + (raw[i] / h - 1) * 0.72;
+    inv = 0;
+    for (let i = 0; i < N; i++) inv += 1 / raw[i];
+    const h2 = N / inv;
+    for (let i = 0; i < N; i++) raw[i] /= h2;
+    rivalPace = raw;
+  }
+
   function buildTraffic() {
     const nT = [7, 10, 13][quality];
     const geos = [trafficGeo(0), trafficGeo(1), trafficGeo(2)];
@@ -4598,12 +4645,18 @@ const Game = (() => {
       const rlmesh = addCarLights(carLightGeo(2.28, -2.28, 0.64, 0.68), nR,
                                   !!(env && env.theme && env.theme.night));
       rivalPool.lightMesh = rlmesh;
+      /* per-instance tint so a braking rival can flare its tail lamps; it
+         multiplies the whole quad pair, but the headlamp quad faces forward
+         and is back-face culled from behind, so only the tail reads */
+      if (rlmesh) for (let i = 0; i < nR; i++) rlmesh.setColorAt(i, LAMP_TINT);
+      buildRivalPace();
       const rc = [0xff5a1f, 0x17b8a6, 0xffc93c, 0x2f7fff, 0xff3b8a, 0x9ee83c];
       for (let i = 0; i < nR; i++) {
         const s = 70 + i * 26 + rnd() * 18;
         rivalPool.list.push({
           lmesh: rlmesh,
-          s, lat: [-3.0, 0, 3.0][i % 3], speed: 33 + rnd() * 7 + quality * 1.8,
+          s, lat: [-3.0, 0, 3.0][i % 3],
+          base: 33 + rnd() * 7 + quality * 1.8, speed: 0, brake: 0,
           targetLat: 0, phase: rnd() * 10, lap: 1, lastS: s, dist: s, name: 'RIVAL ' + (i + 1),
           yaw: 0, x: 0, z: 0, slot: i
         });
@@ -5957,6 +6010,14 @@ const Game = (() => {
     /* rivals */
     if (rivalPool && rivalPool.list.length) {
       for (const r of rivalPool.list) {
+        if (!r.base) { r.base = r.speed; r.brake = 0; }
+        /* pace from the corner table: lift into a bend, run on the straight */
+        const ci = Math.min(track.N - 1, Math.max(0, Math.floor(r.s / track.length * track.N)));
+        const tgt = r.base * (rivalPace ? rivalPace[ci] : 1);
+        const prev = r.speed;
+        r.speed = damp(r.speed, tgt, 1.7, dt);
+        const dv = dt > 1e-4 ? (prev - r.speed) / (dt * 3.0) : 0;
+        r.brake = damp(r.brake, clamp(dv, 0, 1), 10, dt);
         r.s += r.speed * dt;
         if (r.s > track.length) { r.s -= track.length; r.lap++; }
         const p = track._at(r.s);
@@ -5971,7 +6032,18 @@ const Game = (() => {
         if (r.lmesh) r.lmesh.setMatrixAt(r.slot, mtx);
       }
       rivalPool.mesh.instanceMatrix.needsUpdate = true;
-      if (rivalPool.lightMesh) rivalPool.lightMesh.instanceMatrix.needsUpdate = true;
+      if (rivalPool.lightMesh) {
+        rivalPool.lightMesh.instanceMatrix.needsUpdate = true;
+        if (rivalPool.lightMesh.instanceColor) {
+          for (const r of rivalPool.list) {
+            const b = 1 + 1.6 * r.brake;
+            LAMP_TINT.setRGB(b, b, b);
+            rivalPool.lightMesh.setColorAt(r.slot, LAMP_TINT);
+          }
+          LAMP_TINT.setRGB(1, 1, 1);
+          rivalPool.lightMesh.instanceColor.needsUpdate = true;
+        }
+      }
       updateRivalAudio(dt);
       /* position */
       let pos = 1;

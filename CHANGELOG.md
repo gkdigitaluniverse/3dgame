@@ -2,6 +2,14 @@
 
 Har din ka ek chhota update. Naya entry sabse upar.
 
+## 2027-01-02 (update 2) — rivals ab corner mein lift karte hain aur brake par tail lamp tez hota hai
+- Rival ek hi flat speed par poora lap karta tha: hairpin bhi utni hi raftaar se, jitni usse pehle ki straight, aur tail lamp kabhi badalta hi nahi tha. Ab pace track ki hi spline samples se nikalti hai — har sample ke aas-paas ke tangents ka angle per metre = curvature — 5-sample smoothing, phir agle ~30 m ka max (driver apex se pehle lift karta hai, andar nahi), aur wahi pace factor ban jaata hai
+- Factor ko harmonic mean 1 par pin kiya gaya hai, isliye ek lap ka time — aur race — wahi rehta hai; sirf uske andar ki speed badalti hai. Costa Verde par naapa: 0.87× (sabse tight corner) se 1.16× (straight), spread 0.72 se scale kiya
+- Speed ab `damp(…, 1.7)` se target tak jaati hai aur usse `brake` (0..1) nikalkar rival ke lamp mesh ka per-instance tint `1 + 1.6 × brake` ho jaata hai — raat mein kisi rival ke peeche ho to uske tail lamp brake par roshan dikhte hain (headlamp quad aage ki taraf hai, peeche se back-face culled, isliye sirf tail padhta hai). Din ke circuits par lamp mesh banta hi nahi, wahan sirf pace dikhta hai
+- Grid par rivals ab 0 se launch karte hain (pehle race shuru hote hi poori speed par the) — countdown ke dauran hi pace par pahunch jaate hain
+- Files: `source/src/game.js` (`buildRivalPace`, `LAMP_TINT`, rival loop mein speed/brake, lamp tint update). `index.html` rebuild kiya gaya
+- Test: headless chromium — menu load, zero console error / pageerror; Neo Harbour (night, lamp mesh + instanceColor path) aur Costa Verde dono par race start karke 270+ physics steps bina exception ke (coast: 3.15 s race time, 74 km/h, gear 3)
+
 ## 2027-01-02 — brake dive aur throttle squat ab camera tak aate hain: braking par nazar jhukti hai, power par uthti hai
 - Body to pehle se weight transfer par pitch karti thi (`P.pitch`, ±4°), par camera bilkul seedha rehta tha — uski aim height hardcoded `1.02` thi, isliye car jitna bhi dive kare, horizon ek hi jagah chipka rehta tha. Ab chase aur cockpit dono camera usi pitch ko follow karte hain: brake par aim neeche, throttle par upar
 - Nayi state `camPitch` (damp rate 9) `P.pitch` ko follow karta hai, aur aim offset `-tan(camPitch) × ahead × 0.8` hai — matlab lead distance ke saath badhta hai (zyada speed = zyada dive), ±0.85 m par clamp, aur cockpit mein 1.15× (aankh nose ke paas hai). Koi naya draw call, mesh ya texture nahi
